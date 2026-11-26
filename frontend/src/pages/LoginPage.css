@@ -192,3 +192,84 @@
         padding: 40px 25px;
     }
 }
+
+.login-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.login-form-container .login-field input {
+    margin-bottom: 0;
+    padding: 0 14px;
+    border: 1px solid #d6deea;
+    border-radius: 10px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.login-form-container .login-field input:focus {
+    border-color: #4169e1;
+    box-shadow: 0 0 0 3px rgba(65, 105, 225, 0.12);
+}
+
+.login-form-container .login-field input[aria-invalid="true"] {
+    border-color: #dc3545;
+    background: #fffafb;
+}
+
+.login-form-container .login-field input[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.1);
+}
+
+.login-field-error {
+    color: #ad3043;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.login-password-wrapper {
+    position: relative;
+}
+
+.login-form-container .login-password-wrapper input {
+    padding-right: 75px;
+}
+
+.login-form-container form .login-password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+    height: 32px;
+    margin: 0;
+    padding: 0 10px;
+    background: transparent;
+    color: #4169e1;
+    border: none;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.login-form-container form .login-password-toggle:hover:not(:disabled) {
+    background: #eef2ff;
+}
+
+.login-form-container input:disabled {
+    background: #f5f7fb;
+    cursor: wait;
+    opacity: 0.75;
+}
+
+.login-form-container button:focus-visible {
+    outline: 2px solid #4169e1;
+    outline-offset: 3px;
+}
+
+.login-form-container button[type="submit"]:hover:not(:disabled) {
+    background: #3458c9;
+}

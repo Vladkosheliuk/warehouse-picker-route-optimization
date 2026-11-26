@@ -13,7 +13,10 @@ export async function getCurrentUser(
 ): Promise<CurrentUser> {
     const user = await apiRequest<CurrentUser>(
         "/auth/me",
-        credentials
+        credentials,
+        {
+            signal: AbortSignal.timeout(15000),
+        }
     );
 
     if (user.role !== "MANAGER" && user.role !== "PICKER") {
