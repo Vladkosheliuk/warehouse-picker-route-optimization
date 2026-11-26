@@ -201,11 +201,12 @@ export default function App() {
 
                     <ManagerDashboard
                         username={currentUser.username}
+                        credentials={credentials}
                         onWarehouses={() => setPage("warehouses")}
                         onUsers={() => setPage("users")}
                         onRoutes={() => setPage("planner")}
                         onMaps={() => setPage("maps")}
-                        {...{ onTasks: () => setPage("tasks") }}
+                        onTasks={() => setPage("tasks")}
                     />
 
                 ) : (
