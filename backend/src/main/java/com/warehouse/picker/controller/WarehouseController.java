@@ -188,7 +188,7 @@ public class WarehouseController {
     @Operation(
             summary = "Delete a warehouse",
             description = "Deletes an existing warehouse. " +
-                    "Deletion may fail if dependent records exist."
+                    "Warehouses with dependent records cannot be deleted."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "204",
@@ -199,6 +199,11 @@ public class WarehouseController {
                     description = "Manager role required"),
             @ApiResponse(responseCode = "404",
                     description = "Warehouse not found",
+                    content = @Content(
+                            schema = @Schema(
+                                    implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409",
+                    description = "Warehouse contains related records",
                     content = @Content(
                             schema = @Schema(
                                     implementation = ApiError.class)))

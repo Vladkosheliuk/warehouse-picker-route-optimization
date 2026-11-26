@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -144,6 +145,7 @@ class WarehouseServiceTest {
 
         verify(warehouseRepository).findById(1L);
         verify(warehouseRepository).delete(warehouse);
+        verify(warehouseRepository).flush();
     }
 
     @Test
@@ -157,5 +159,180 @@ class WarehouseServiceTest {
         );
 
         verify(warehouseRepository, never()).delete(any());
+    }
+    @Test
+    void createWarehouse_shouldNormalizeWhitespace() {
+        warehouse.setName("  Main Warehouse  ");
+        warehouse.setDescription("  Primary warehouse  ");
+
+        when(warehouseRepository.save(warehouse))
+                .thenReturn(warehouse);
+
+        Warehouse result = warehouseService.createWarehouse(warehouse);
+
+        assertEquals("Main Warehouse", result.getName());
+        assertEquals("Primary warehouse", result.getDescription());
+
+        verify(warehouseRepository).save(warehouse);
+    }
+
+    @Test
+    void createWarehouse_shouldRejectMissingOrBlankName() {
+        for (String invalidName : new String[]{null, "", "   "}) {
+            warehouse.setName(invalidName);
+
+            IllegalArgumentException exception = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> warehouseService.createWarehouse(warehouse)
+            );
+
+            assertEquals(
+                    "Warehouse name is required.",
+                    exception.getMessage()
+            );
+        }
+
+        verify(warehouseRepository, never()).save(any());
+    }
+
+    @Test
+    void createWarehouse_shouldRejectNameExceedingLimit() {
+        warehouse.setName("A".repeat(151));
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> warehouseService.createWarehouse(warehouse)
+        );
+
+        assertEquals(
+                "Warehouse name must not exceed 150 characters.",
+                exception.getMessage()
+        );
+
+        verify(warehouseRepository, never()).save(any());
+    }
+
+    @Test
+    void createWarehouse_shouldRejectDescriptionExceedingLimit() {
+        warehouse.setDescription("A".repeat(1001));
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> warehouseService.createWarehouse(warehouse)
+        );
+
+        assertEquals(
+                "Description must not exceed 1000 characters.",
+                exception.getMessage()
+        );
+
+        verify(warehouseRepository, never()).save(any());
+    }
+
+    @Test
+    void createWarehouse_shouldAcceptMaximumAllowedLengths() {
+        warehouse.setName("A".repeat(150));
+        warehouse.setDescription("B".repeat(1000));
+
+        when(warehouseRepository.save(warehouse))
+                .thenReturn(warehouse);
+
+        Warehouse result = warehouseService.createWarehouse(warehouse);
+
+        assertEquals(150, result.getName().length());
+        assertEquals(1000, result.getDescription().length());
+
+        verify(warehouseRepository).save(warehouse);
+    }
+
+    @Test
+    void createWarehouse_shouldAllowMissingDescription() {
+        warehouse.setDescription(null);
+
+        when(warehouseRepository.save(warehouse))
+                .thenReturn(warehouse);
+
+        Warehouse result = warehouseService.createWarehouse(warehouse);
+
+        assertNull(result.getDescription());
+
+        verify(warehouseRepository).save(warehouse);
+    }
+
+    @Test
+    void updateWarehouse_shouldRejectInvalidName() {
+        Warehouse updatedData = new Warehouse();
+        updatedData.setName("   ");
+        updatedData.setDescription("Updated description");
+
+        when(warehouseRepository.findById(1L))
+                .thenReturn(Optional.of(warehouse));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> warehouseService.updateWarehouse(1L, updatedData)
+        );
+
+        assertEquals("Main Warehouse", warehouse.getName());
+        assertEquals("Primary warehouse", warehouse.getDescription());
+
+        verify(warehouseRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteWarehouse_shouldRejectDeletionWithRelatedRecords() {
+        when(warehouseRepository.findById(1L))
+                .thenReturn(Optional.of(warehouse));
+
+        doThrow(new DataIntegrityViolationException(
+                "Foreign key constraint violation"
+        )).when(warehouseRepository).flush();
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> warehouseService.deleteWarehouse(1L)
+        );
+
+        assertEquals(
+                "Warehouse cannot be deleted because related records exist.",
+                exception.getMessage()
+        );
+
+        verify(warehouseRepository).delete(warehouse);
+        verify(warehouseRepository).flush();
+    }
+
+    @Test
+    void createWarehouse_shouldRejectSymbolOnlyName() {
+        warehouse.setName("@#$%^&");
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> warehouseService.createWarehouse(warehouse)
+        );
+
+        assertEquals(
+                "Warehouse name must contain at least one letter or digit.",
+                exception.getMessage()
+        );
+
+        verify(warehouseRepository, never()).save(any());
+    }
+
+    @Test
+    void createWarehouse_shouldAcceptInternationalName() {
+        warehouse.setName("Vilniaus sandėlis №5");
+
+        when(warehouseRepository.save(warehouse))
+                .thenReturn(warehouse);
+
+        Warehouse result = warehouseService.createWarehouse(warehouse);
+
+        assertEquals(
+                "Vilniaus sandėlis №5",
+                result.getName()
+        );
+
+        verify(warehouseRepository).save(warehouse);
     }
 }

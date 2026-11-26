@@ -116,14 +116,22 @@ Replaces the editable name and description of an existing warehouse. Returns upd
 
 ### `DELETE /api/warehouses/{id}`
 
-Deletes an existing warehouse. A successful response is `204 No Content` without a JSON body. Deletion may fail due to database foreign keys when related graph or task records exist; the current exception handling does not guarantee a standardized `409` for these database-level failures.
+Deletes an existing warehouse. A successful response is
+`204 No Content` without a JSON body.
+
+If the warehouse does not exist, the API returns
+`404 Not Found`.
+
+Warehouses with related graph or picking task records
+cannot be deleted. In this case, the API returns
+`409 Conflict` with a descriptive error message.
 
 ### `WarehouseDTO` fields
 
 | Field | Type | Constraints |
 |---|---|---|
 | `id` | int64, nullable in input | Assigned by database |
-| `name` | string | Required, nonblank, at most 150 characters |
+| `name` | string | Required, nonblank, at most 150 characters, must contain at least one letter or digit |
 | `description` | string or null | Optional, at most 1000 characters |
 
 ## 3. Warehouse maps
@@ -500,9 +508,9 @@ For compactness, response examples show representative fields. Complete JSON res
 | GET | `/api/warehouses/1` | No body | `200 {"id":1,"name":"Demo Warehouse","description":"Test warehouse"}` | 401, 403, 404 |
 | POST | `/api/warehouses` | `{"name":"New Warehouse","description":"Test"}` | `201 {"id":2,"name":"New Warehouse","description":"Test"}` | 400, 401, 403 |
 | PUT | `/api/warehouses/2` | `{"name":"Updated Warehouse","description":"Updated"}` | `200 {"id":2,"name":"Updated Warehouse","description":"Updated"}` | 400, 401, 403, 404 |
-| DELETE | `/api/warehouses/2` | No body | `204 No Content` | 401, 403, 404, 500 |
+| DELETE | `/api/warehouses/2` | No body | `204 No Content` | 401, 403, 404, 409 |
 
-Warehouse deletion may fail when dependent database records exist.
+Warehouse deletion returns `409 Conflict` when dependent database records exist.
 
 ### 10.3 Warehouse Maps
 

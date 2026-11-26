@@ -110,8 +110,8 @@ paths:
       tags:
         - Warehouse Management
       summary: Delete a warehouse
-      description: Deletes an existing warehouse. Deletion may fail if dependent records
-        exist.
+      description: Deletes an existing warehouse. Warehouses with dependent records
+        cannot be deleted.
       operationId: deleteWarehouse
       parameters:
         - name: id
@@ -132,7 +132,13 @@ paths:
         "404":
           description: Warehouse not found
           content:
-            '*/*':
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Warehouse contains related records
+          content:
+            application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
   /api/warehouses:
@@ -784,7 +790,8 @@ components:
         name:
           type: string
           maxLength: 150
-          minLength: 0
+          minLength: 1
+          description: Warehouse name must contain at least one letter or digit.
         description:
           type: string
           maxLength: 1000

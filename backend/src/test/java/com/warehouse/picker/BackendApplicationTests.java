@@ -158,6 +158,7 @@ class BackendApplicationTests {
                 .andExpect(status().isOk());
 
         String[][] expectedResponses = {
+                {"/api/warehouses/{id}", "delete", "404", "409"},
                 {"/api/users", "post", "400", "409"},
                 {"/api/tasks", "post", "400", "404", "409"},
                 {"/api/tasks/{id}/start", "post", "404", "409"},
@@ -204,6 +205,117 @@ class BackendApplicationTests {
                 jsonPath("$.components.schemas.ApiError.properties.timestamp.format")
                         .value("date-time")
         );
+    }
+
+    @Test
+    void shouldPreventDeletingWarehouseWithRelatedNodes()
+            throws Exception {
+
+        String username = "warehouse-delete-manager";
+        String password = "TestManagerPassword123!";
+
+        Long warehouseId = jdbcTemplate.queryForObject(
+                """
+                INSERT INTO public.warehouses (name, description)
+                VALUES (?, ?)
+                RETURNING id
+                """,
+                Long.class,
+                "Integration Test Warehouse",
+                "Warehouse deletion test"
+        );
+
+        try {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO public.users
+                        (username, password_hash, full_name, role, is_active)
+                    VALUES (?, ?, ?, ?, true)
+                    """,
+                    username,
+                    passwordEncoder.encode(password),
+                    "Integration Test Manager",
+                    "MANAGER"
+            );
+
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO public.warehouse_nodes
+                        (warehouse_id, node_code, node_type,
+                         x_coordinate, y_coordinate)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    warehouseId,
+                    "ENTRANCE-01",
+                    "ENTRANCE",
+                    0,
+                    0
+            );
+
+            mockMvc.perform(
+                            delete("/api/warehouses/{id}", warehouseId)
+                                    .with(httpBasic(username, password))
+                    )
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.status").value(409))
+                    .andExpect(jsonPath("$.message").value(
+                            "Warehouse cannot be deleted because related records exist."
+                    ));
+
+            Integer warehouseCount = jdbcTemplate.queryForObject(
+                    """
+                    SELECT COUNT(*)
+                    FROM public.warehouses
+                    WHERE id = ?
+                    """,
+                    Integer.class,
+                    warehouseId
+            );
+
+            assertEquals(1, warehouseCount);
+
+            jdbcTemplate.update(
+                    """
+                    DELETE FROM public.warehouse_nodes
+                    WHERE warehouse_id = ?
+                    """,
+                    warehouseId
+            );
+
+            mockMvc.perform(
+                            delete("/api/warehouses/{id}", warehouseId)
+                                    .with(httpBasic(username, password))
+                    )
+                    .andExpect(status().isNoContent());
+
+            Integer remainingWarehouses = jdbcTemplate.queryForObject(
+                    """
+                    SELECT COUNT(*)
+                    FROM public.warehouses
+                    WHERE id = ?
+                    """,
+                    Integer.class,
+                    warehouseId
+            );
+
+            assertEquals(0, remainingWarehouses);
+
+        } finally {
+            jdbcTemplate.update(
+                    "DELETE FROM public.warehouse_nodes WHERE warehouse_id = ?",
+                    warehouseId
+            );
+
+            jdbcTemplate.update(
+                    "DELETE FROM public.warehouses WHERE id = ?",
+                    warehouseId
+            );
+
+            jdbcTemplate.update(
+                    "DELETE FROM public.users WHERE username = ?",
+                    username
+            );
+        }
     }
 
 }

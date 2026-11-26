@@ -231,3 +231,279 @@
         flex-wrap: wrap;
     }
 }
+
+.warehouse-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 145px;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.warehouse-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.warehouse-filter-field label {
+    color: #354760;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.warehouse-filter-field input,
+.warehouse-filter-field select {
+    width: 100%;
+    min-width: 0;
+    height: 43px;
+    padding: 0 12px;
+    background: #fafbfe;
+    border: 1px solid #dce3ed;
+    border-radius: 9px;
+    color: #17263d;
+    font: inherit;
+    font-size: 13px;
+}
+
+.warehouse-filter-field select {
+    cursor: pointer;
+}
+
+.warehouse-filter-field input:focus,
+.warehouse-filter-field select:focus {
+    outline: none;
+    border-color: #527cf8;
+    box-shadow: 0 0 0 3px rgba(82, 124, 248, 0.12);
+}
+
+.warehouse-filter-field input::placeholder {
+    color: #98a3b5;
+}
+
+.warehouse-result-count {
+    margin: 0 0 12px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.warehouse-form input[aria-invalid="true"],
+.warehouse-form textarea[aria-invalid="true"] {
+    border-color: #dc3545;
+    background: #fffafb;
+}
+
+.warehouse-form input[aria-invalid="true"]:focus,
+.warehouse-form textarea[aria-invalid="true"]:focus {
+    border-color: #dc3545;
+    box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.1);
+}
+
+.warehouse-field-error {
+    margin-top: -5px;
+    color: #ad3043;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.warehouse-character-count {
+    display: block;
+    margin-top: -5px;
+    text-align: right;
+    color: #64748b;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.warehouse-form input:disabled,
+.warehouse-form textarea:disabled {
+    background: #f0f3f7;
+    opacity: 0.75;
+    cursor: not-allowed;
+}
+
+.warehouse-form .primary-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.warehouse-page button:focus-visible {
+    outline: 2px solid #4169e1;
+    outline-offset: 3px;
+}
+
+.warehouse-actions button:hover:not(:disabled) {
+    background: #dfe8ff;
+}
+
+.warehouse-actions .warehouse-delete:hover:not(:disabled) {
+    background: #ffe0e4;
+}
+
+.warehouse-secondary-btn:hover:not(:disabled) {
+    background: #e5edf9;
+}
+
+.warehouse-table td:nth-child(2),
+.warehouse-table td:nth-child(3) {
+    overflow-wrap: anywhere;
+}
+
+.warehouse-alert {
+    overflow-wrap: anywhere;
+}
+
+.warehouse-alert p {
+    margin: 8px 0 14px;
+    line-height: 1.6;
+}
+
+.warehouse-empty {
+    background: #f8fafd;
+    border: 1px dashed #dce3ed;
+    border-radius: 10px;
+}
+
+@media (max-width: 550px) {
+    .warehouse-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .warehouse-actions {
+        flex-direction: column;
+    }
+
+    .warehouse-table th,
+    .warehouse-table td {
+        padding: 12px 8px;
+    }
+}
+
+.warehouse-delete-dialog {
+    width: min(440px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    padding: 30px;
+    border: 1px solid #e7ecf4;
+    border-radius: 18px;
+    background: #ffffff;
+    color: #17263d;
+    box-sizing: border-box;
+    box-shadow: 0 24px 80px rgba(15, 23, 42, 0.22);
+}
+
+.warehouse-delete-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(3px);
+}
+
+.warehouse-dialog-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 20px;
+    border-radius: 14px;
+    background: #fff0f1;
+    color: #c53045;
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.warehouse-delete-dialog h2 {
+    margin: 0 0 12px;
+    font-size: 23px;
+    font-weight: 700;
+    color: #17263d;
+}
+
+.warehouse-delete-dialog p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #64748b;
+}
+
+.warehouse-dialog-details {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 16px;
+    margin: 20px 0;
+    border: 1px solid #e7ecf4;
+    border-radius: 10px;
+    background: #f8fafd;
+}
+
+.warehouse-dialog-details span {
+    color: #8290a4;
+    font-size: 12px;
+}
+
+.warehouse-dialog-details strong {
+    color: #17263d;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.warehouse-delete-dialog .warehouse-dialog-warning {
+    color: #9f3646;
+    font-size: 13px;
+}
+
+.warehouse-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 26px;
+}
+
+.warehouse-dialog-actions button {
+    padding: 12px 18px;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.warehouse-dialog-cancel {
+    border: 1px solid #dce3ed;
+    background: #f8fafd;
+    color: #354760;
+}
+
+.warehouse-dialog-cancel:hover {
+    background: #e9eef5;
+}
+
+.warehouse-dialog-confirm {
+    border: 1px solid #c53045;
+    background: #c53045;
+    color: #ffffff;
+}
+
+.warehouse-dialog-confirm:hover {
+    background: #a92538;
+}
+
+.warehouse-dialog-actions button:focus-visible {
+    outline: 2px solid #4169e1;
+    outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+    .warehouse-delete-dialog {
+        padding: 22px;
+    }
+
+    .warehouse-dialog-actions {
+        flex-direction: column-reverse;
+    }
+
+    .warehouse-dialog-actions button {
+        width: 100%;
+    }
+}
