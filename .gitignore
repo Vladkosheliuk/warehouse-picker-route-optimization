@@ -1,4 +1,3 @@
-
 # IntelliJ IDEA
 .idea/
 *.iml
@@ -41,3 +40,6 @@ Thumbs.db
 
 # Node.js installed by the fullstack Maven build
 /.frontend-toolchain/
+
+# Local TLS certificates
+/docker/tls/

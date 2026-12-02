@@ -53,17 +53,20 @@ warehouse_app.<project-reference>
 
 Database credentials must not be committed to the repository.
 
+### Containerized Application
+
+Docker Compose can connect the application containers
+to the existing Supabase database.
+
+The configuration and startup instructions are available
+in the [Containerization Guide](../CONTAINERIZATION.md).
+
 ## 4. Local PostgreSQL with Docker
 
 The repository includes a Docker Compose configuration for local PostgreSQL deployment.
 
-From the repository root, copy the example environment file:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Configure the values in .env:
+From the repository root, create a `.env` file if it does
+not already exist and configure the following variables:
 
 ```dotenv
 POSTGRES_DB=warehouse_picker
@@ -74,13 +77,13 @@ POSTGRES_PASSWORD=replace_with_your_local_password
 Start PostgreSQL:
 
 ```powershell
-docker compose up -d
+docker compose -f compose.database.yaml up -d
 ```
 
 Check the container status:
 
 ```powershell
-docker compose ps
+docker compose -f compose.database.yaml ps
 ```
 
 Default connection settings:
@@ -143,7 +146,11 @@ the actual database owner.
 
 ## 5. Flyway Migrations
 
-Flyway creates and validates the database schema during backend startup.
+Flyway creates and validates the database schema during
+backend startup when migrations are enabled.
+
+Migrations are disabled in the containerized application
+because it connects to an existing initialized database.
 
 The migration files are located in:
 

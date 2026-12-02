@@ -111,30 +111,54 @@ See [Architecture Documentation](docs/ARCHITECTURE.md#6-route-optimization) for 
 | End-to-end testing | Playwright |
 | Code coverage | JaCoCo |
 | Continuous integration | GitHub Actions |
+| Containerization | Docker, Docker Compose |
 | Deployment | AWS EC2, Nginx |
 
 ## System Architecture
 
-The application follows a layered architecture.
+The application follows a client-server architecture
+with a layered Spring Boot backend.
 
-```mermaid
-flowchart LR
-    U[Manager / Picker] --> F[React Frontend]
-    F --> S[Spring Security]
-    S --> C[REST Controllers]
-    C --> B[Business Services]
-    B --> A[Routing Algorithms]
-    B --> R[JPA Repositories]
-    R --> D[(PostgreSQL)]
+```text
+        Manager / Picker
+                |
+         React Frontend
+                |
+            REST API
+                |
+         Spring Security
+                |
+          Controllers
+                |
+             Services
+                |
+       +--------+--------+
+       |                 |
+    Routing             JPA
+   Algorithms      Repositories
+                         |
+                     PostgreSQL
 ```
+
+| Layer | Responsibility |
+|---|---|
+| Presentation | User interface and route visualization |
+| Security | Authentication and authorization |
+| Controllers | REST API and request handling |
+| Services | Business logic and warehouse operations |
+| Algorithms | Shortest path and picking route calculation |
+| Persistence | Database access and data storage |
+
+The frontend communicates with the backend through
+REST endpoints using JSON.
 
 See the [Architecture Documentation](docs/ARCHITECTURE.md)
 for further details.
 
 ## Getting Started
 
-The application can run in development mode or as
-a unified executable JAR.
+The application can run in development mode, as a unified
+executable JAR or using Docker Compose.
 
 Requirements:
 
@@ -152,6 +176,35 @@ For local development and API access, see
 For production configuration, see
 [Deployment Documentation](docs/DEPLOYMENT.md).
 
+### Running with Docker
+
+Docker Compose runs the backend and frontend as separate
+containers connected to the existing PostgreSQL database.
+
+Configure `.env.container` and generate the local TLS
+certificate as described in the
+[Containerization Guide](docs/CONTAINERIZATION.md).
+
+Build and start the application:
+
+```powershell
+docker compose --env-file .env.container -p pickerroute-container up --build -d --wait
+```
+
+The application is available at https://localhost:8443/.
+
+Stop the containers:
+
+```powershell
+docker compose --env-file .env.container -p pickerroute-container stop
+```
+
+### Containerization Assessment
+
+The implementation details, verification commands and
+measured results are documented in the
+[Containerization Assessment Criteria](docs/CONTAINERIZATION.md#10-assessment-criteria).
+
 ## Documentation
 
 ### Application
@@ -161,6 +214,7 @@ For production configuration, see
 | [Architecture](docs/ARCHITECTURE.md) | Backend structure, security and routing |
 | [Frontend](frontend/README.md) | Frontend architecture and user workflows |
 | [Deployment](docs/DEPLOYMENT.md) | Production configuration |
+| [Containerization](docs/CONTAINERIZATION.md) | Docker configuration, startup and measurements |
 
 ### REST API
 

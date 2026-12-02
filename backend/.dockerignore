@@ -1,0 +1,17 @@
+target/
+.idea/
+.git/
+*.iml
+*.log
+
+.env
+.env.*
+application-local.yml
+application-local.yaml
+application-local.properties
+
+src/test/
+
+README.md
+Dockerfile
+.dockerignore

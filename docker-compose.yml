@@ -1,0 +1,63 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    image: warehouse-picker-backend:1.0
+    restart: unless-stopped
+
+    environment:
+      DB_URL: ${DB_URL:?Set database URL}
+      DB_USERNAME: ${DB_USERNAME:?Set database username}
+      DB_PASSWORD: ${DB_PASSWORD:?Set database password}
+
+      FLYWAY_USERNAME: ${FLYWAY_USERNAME:-}
+      FLYWAY_PASSWORD: ${FLYWAY_PASSWORD:-}
+      SPRING_FLYWAY_ENABLED: "false"
+
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0"
+
+      SERVER_SHUTDOWN: graceful
+      SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 20s
+
+      SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES: '127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}'
+
+    networks:
+      - application-network
+
+    expose:
+      - "8080"
+
+    mem_limit: 1024m
+    cpus: 2.0
+    stop_grace_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    image: warehouse-picker-frontend:1.0
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8443}:8443"
+
+    volumes:
+      - ./docker/tls:/etc/nginx/tls:ro
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    networks:
+      - application-network
+
+    mem_limit: 128m
+    cpus: 0.5
+    stop_grace_period: 10s
+
+networks:
+  application-network:
+    driver: bridge
