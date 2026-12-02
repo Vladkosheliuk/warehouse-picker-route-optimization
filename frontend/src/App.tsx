@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import {useCallback, useEffect, useState} from "react";
 
 import LoginPage from "./pages/LoginPage";
 import ManagerDashboard from "./pages/ManagerDashboard";
@@ -12,10 +12,10 @@ import RoutePlannerPage from "./pages/RoutePlannerPage";
 import ProductsInventoryPage from "./pages/ProductsInventoryPage";
 import CompletedOrdersPage from "./pages/CompletedOrdersPage";
 
-import { ApiError, resetSessionClient, SESSION_EXPIRED_EVENT } from "./api/client";
-import type { Credentials } from "./api/client";
-import { getCurrentUser, signOut } from "./api/auth";
-import type { CurrentUser } from "./api/auth";
+import {ApiError, resetSessionClient, SESSION_EXPIRED_EVENT} from "./api/client";
+import type {Credentials} from "./api/client";
+import {getCurrentUser, signOut} from "./api/auth";
+import type {CurrentUser} from "./api/auth";
 
 import "./App.css";
 
@@ -31,523 +31,525 @@ type Page =
     | "about";
 
 function AboutAlgorithms() {
-  return (
-      <>
-        <div className="page-heading">
-          <span className="eyebrow">METHODOLOGY</span>
+    return (
+        <>
+            <div className="page-heading">
+                <span className="eyebrow">METHODOLOGY</span>
 
-          <h1>Routing algorithms</h1>
+                <h1>Routing algorithms</h1>
 
-          <p>
-            Compare an inventory-aware and weight-aware
-            hybrid optimization algorithm against the
-            standard S-shape baseline.
-          </p>
-        </div>
+                <p>
+                    Compare an inventory-aware and weight-aware
+                    hybrid optimization algorithm against the
+                    standard S-shape baseline.
+                </p>
+            </div>
 
-        <div className="about-grid">
-          <article className="info-panel">
-            <span className="algorithm-tag">01</span>
+            <div className="about-grid">
+                <article className="info-panel">
+                    <span className="algorithm-tag">01</span>
 
-            <h2>Hybrid route optimization</h2>
+                    <h2>Hybrid route optimization</h2>
 
-            <p>
-              Combines dynamic programming for smaller
-              problems with heuristic search and local
-              optimization for larger picking orders.
-            </p>
+                    <p>
+                        Combines dynamic programming for smaller
+                        problems with heuristic search and local
+                        optimization for larger picking orders.
+                    </p>
 
-            <p>
-              The algorithm considers walking distance
-              and accumulated load-distance when
-              determining the picking sequence.
-            </p>
-          </article>
+                    <p>
+                        The algorithm considers walking distance
+                        and accumulated load-distance when
+                        determining the picking sequence.
+                    </p>
+                </article>
 
-          <article className="info-panel">
-            <span className="algorithm-tag">02</span>
+                <article className="info-panel">
+                    <span className="algorithm-tag">02</span>
 
-            <h2>Dijkstra shortest paths</h2>
+                    <h2>Dijkstra shortest paths</h2>
 
-            <p>
-              Represents the warehouse as a weighted
-              graph of nodes and connections.
-            </p>
+                    <p>
+                        Represents the warehouse as a weighted
+                        graph of nodes and connections.
+                    </p>
 
-            <p>
-              Dijkstra's algorithm calculates shortest
-              paths between picking locations while
-              respecting one-way and bidirectional
-              connections.
-            </p>
-          </article>
+                    <p>
+                        Dijkstra's algorithm calculates shortest
+                        paths between picking locations while
+                        respecting one-way and bidirectional
+                        connections.
+                    </p>
+                </article>
 
-          <article className="info-panel">
-            <span className="algorithm-tag">03</span>
+                <article className="info-panel">
+                    <span className="algorithm-tag">03</span>
 
-            <h2>Inventory-aware optimization</h2>
+                    <h2>Inventory-aware optimization</h2>
 
-            <p>
-              Evaluates alternative storage locations
-              based on available stock, required
-              quantities and product weight.
-            </p>
+                    <p>
+                        Evaluates alternative storage locations
+                        based on available stock, required
+                        quantities and product weight.
+                    </p>
 
-            <p>
-              Products can be collected from different
-              locations when sufficient stock is
-              available.
-            </p>
-          </article>
+                    <p>
+                        Products can be collected from different
+                        locations when sufficient stock is
+                        available.
+                    </p>
+                </article>
 
-          <article className="info-panel">
-            <span className="algorithm-tag">04</span>
+                <article className="info-panel">
+                    <span className="algorithm-tag">04</span>
 
-            <h2>S-shape baseline</h2>
+                    <h2>S-shape baseline</h2>
 
-            <p>
-              Groups picking locations by aisle
-              coordinates and alternates traversal
-              direction between aisles.
-            </p>
+                    <p>
+                        Groups picking locations by aisle
+                        coordinates and alternates traversal
+                        direction between aisles.
+                    </p>
 
-            <p>
-              Provides a reference route for evaluating
-              the performance of the hybrid optimizer.
-            </p>
-          </article>
+                    <p>
+                        Provides a reference route for evaluating
+                        the performance of the hybrid optimizer.
+                    </p>
+                </article>
 
-          <article className="info-panel">
-            <span className="algorithm-tag">05</span>
+                <article className="info-panel">
+                    <span className="algorithm-tag">05</span>
 
-            <h2>Route recommendation</h2>
+                    <h2>Route recommendation</h2>
 
-            <p>
-              Compares the optimized route with the
-              S-shape baseline using walking distance
-              and load-distance.
-            </p>
+                    <p>
+                        Compares the optimized route with the
+                        S-shape baseline using walking distance
+                        and load-distance.
+                    </p>
 
-            <p>
-              When a feasible baseline is available,
-              the optimized route is recommended only
-              if neither metric is worse. Otherwise,
-              the baseline is selected.
-            </p>
-          </article>
+                    <p>
+                        When a feasible baseline is available,
+                        the optimized route is recommended only
+                        if neither metric is worse. Otherwise,
+                        the baseline is selected.
+                    </p>
+                </article>
 
-          <article className="info-panel">
-            <span className="algorithm-tag">06</span>
+                <article className="info-panel">
+                    <span className="algorithm-tag">06</span>
 
-            <h2>Performance metrics</h2>
+                    <h2>Performance metrics</h2>
 
-            <p>
-              Walking distance measures the total
-              length of the planned picking route
-              in metres.
-            </p>
+                    <p>
+                        Walking distance measures the total
+                        length of the planned picking route
+                        in metres.
+                    </p>
 
-            <p>
-              Load-distance is the sum of the carried
-              product weight multiplied by the
-              distance travelled on each segment,
-              expressed in kg·m.
-            </p>
+                    <p>
+                        Load-distance is the sum of the carried
+                        product weight multiplied by the
+                        distance travelled on each segment,
+                        expressed in kg·m.
+                    </p>
 
-            <p>
-              Improvements depend on the warehouse
-              layout, stock distribution and order
-              composition. Global optimality is not
-              guaranteed for every order.
-            </p>
-          </article>
-        </div>
-      </>
-  );
+                    <p>
+                        Improvements depend on the warehouse
+                        layout, stock distribution and order
+                        composition. Global optimality is not
+                        guaranteed for every order.
+                    </p>
+                </article>
+            </div>
+        </>
+    );
 }
 
 export default function App() {
-  const [page, setPage] = useState<Page>("dashboard");
+    const [page, setPage] = useState<Page>("dashboard");
 
-  const [credentials, setCredentials] =
-      useState<Credentials | null>(null);
+    const [credentials, setCredentials] =
+        useState<Credentials | null>(null);
 
-  const [currentUser, setCurrentUser] =
-      useState<CurrentUser | null>(null);
+    const [currentUser, setCurrentUser] =
+        useState<CurrentUser | null>(null);
 
-  const [checkingSession, setCheckingSession] = useState(true);
-  const [sessionError, setSessionError] = useState("");
-  const [sessionAttempt, setSessionAttempt] = useState(0);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [logoutError, setLogoutError] = useState("");
+    const [checkingSession, setCheckingSession] = useState(true);
+    const [sessionError, setSessionError] = useState("");
+    const [sessionAttempt, setSessionAttempt] = useState(0);
+    const [loggingOut, setLoggingOut] = useState(false);
+    const [logoutError, setLogoutError] = useState("");
 
-  const clearAuthentication = useCallback(() => {
-    resetSessionClient();
-    setCredentials(null);
-    setCurrentUser(null);
-    setPage("dashboard");
-    setLogoutError("");
-  }, []);
+    const clearAuthentication = useCallback(() => {
+        resetSessionClient();
+        setCredentials(null);
+        setCurrentUser(null);
+        setPage("dashboard");
+        setLogoutError("");
+    }, []);
 
-  useEffect(() => {
-    const onExpired = () => clearAuthentication();
-    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
-  }, [clearAuthentication]);
+    useEffect(() => {
+        const onExpired = () => clearAuthentication();
+        window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+        return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    }, [clearAuthentication]);
 
-  useEffect(() => {
-    let active = true;
-    setCheckingSession(true);
-    setSessionError("");
-    void getCurrentUser()
-        .then((user) => {
-          if (!active) return;
-          setCredentials({ username: user.username });
-          setCurrentUser(user);
-        })
-        .catch((cause: unknown) => {
-          if (!active) return;
-          if (cause instanceof ApiError && cause.status === 401) {
+    useEffect(() => {
+        let active = true;
+        setCheckingSession(true);
+        setSessionError("");
+        void getCurrentUser()
+            .then((user) => {
+                if (!active) return;
+                setCredentials({username: user.username});
+                setCurrentUser(user);
+            })
+            .catch((cause: unknown) => {
+                if (!active) return;
+                if (cause instanceof ApiError && cause.status === 401) {
+                    clearAuthentication();
+                } else {
+                    setSessionError("Unable to verify your session. Check the connection and retry.");
+                }
+            })
+            .finally(() => {
+                if (active) setCheckingSession(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, [sessionAttempt, clearAuthentication]);
+
+    async function handleLogout() {
+        if (!currentUser || loggingOut) return;
+        setLoggingOut(true);
+        setLogoutError("");
+        try {
+            await signOut(currentUser.username);
             clearAuthentication();
-          } else {
-            setSessionError("Unable to verify your session. Check the connection and retry.");
-          }
-        })
-        .finally(() => {
-          if (active) setCheckingSession(false);
-        });
-    return () => { active = false; };
-  }, [sessionAttempt, clearAuthentication]);
-
-  async function handleLogout() {
-    if (!currentUser || loggingOut) return;
-    setLoggingOut(true);
-    setLogoutError("");
-    try {
-      await signOut(currentUser.username);
-      clearAuthentication();
-    } catch (cause) {
-      setLogoutError(cause instanceof Error
-          ? `Unable to sign out: ${cause.message}`
-          : "Unable to sign out. Please retry.");
-    } finally {
-      setLoggingOut(false);
+        } catch (cause) {
+            setLogoutError(cause instanceof Error
+                ? `Unable to sign out: ${cause.message}`
+                : "Unable to sign out. Please retry.");
+        } finally {
+            setLoggingOut(false);
+        }
     }
-  }
 
-  if (checkingSession || sessionError) {
+    if (checkingSession || sessionError) {
+        return (
+            <main className="login-page">
+                <section className="login-form-container" role="status">
+                    <h2>{sessionError ? "Connection unavailable" : "Checking your session..."}</h2>
+                    {sessionError && (
+                        <>
+                            <p>{sessionError}</p>
+                            <button type="button" onClick={() => setSessionAttempt((n) => n + 1)}>
+                                Retry
+                            </button>
+                        </>
+                    )}
+                </section>
+            </main>
+        );
+    }
+
+    if (!credentials || !currentUser) {
+        return (
+            <LoginPage
+                onAuthenticated={(_loginCredentials, user) => {
+                    setCredentials({username: user.username});
+                    setCurrentUser(user);
+                    setPage("dashboard");
+                }}
+            />
+        );
+    }
+
+    const isManager = currentUser.role === "MANAGER";
+
+    const titles: Record<Page, string> = {
+        dashboard: isManager
+            ? "Manager Dashboard"
+            : "Picker Dashboard",
+        planner: "Route Planner",
+        warehouses: "Warehouses",
+        maps: "Warehouse Maps",
+        inventory: "Products & Inventory",
+        users: "User Management",
+        tasks: isManager
+            ? "Picking Tasks"
+            : "My Picking Tasks",
+        completed: "Completed Orders",
+        about: "Algorithms",
+    };
+
+    const pageTitle = titles[page];
+
     return (
-        <main className="login-page">
-          <section className="login-form-container" role="status">
-            <h2>{sessionError ? "Connection unavailable" : "Checking your session..."}</h2>
-            {sessionError && (
-                <>
-                  <p>{sessionError}</p>
-                  <button type="button" onClick={() => setSessionAttempt((n) => n + 1)}>
-                    Retry
-                  </button>
-                </>
-            )}
-          </section>
-        </main>
-    );
-  }
+        <div className="app-shell">
+            <aside className="sidebar">
+                <div className="brand">
+                    <div className="brand-mark">W</div>
 
-  if (!credentials || !currentUser) {
-    return (
-        <LoginPage
-            onAuthenticated={(_loginCredentials, user) => {
-              setCredentials({ username: user.username });
-              setCurrentUser(user);
-              setPage("dashboard");
-            }}
-        />
-    );
-  }
+                    <div>
+                        <strong>PickerRoute</strong>
+                        <span>Warehouse intelligence</span>
+                    </div>
+                </div>
 
-  const isManager = currentUser.role === "MANAGER";
+                <div className="sidebar-label">
+                    WORKSPACE
+                </div>
 
-  const titles: Record<Page, string> = {
-    dashboard: isManager
-        ? "Manager Dashboard"
-        : "Picker Dashboard",
-    planner: "Route Planner",
-    warehouses: "Warehouses",
-    maps: "Warehouse Maps",
-    inventory: "Products & Inventory",
-    users: "User Management",
-    tasks: isManager
-        ? "Picking Tasks"
-        : "My Picking Tasks",
-    completed: "Completed Orders",
-    about: "Algorithms",
-  };
-
-  const pageTitle = titles[page];
-
-  return (
-      <div className="app-shell">
-        <aside className="sidebar">
-          <div className="brand">
-            <div className="brand-mark">W</div>
-
-            <div>
-              <strong>PickerRoute</strong>
-              <span>Warehouse intelligence</span>
-            </div>
-          </div>
-
-          <div className="sidebar-label">
-            WORKSPACE
-          </div>
-
-          <nav
-              className="side-nav"
-              aria-label="Main navigation"
-          >
-            <button
-                type="button"
-                className={`nav-button ${
-                    page === "dashboard" ? "active" : ""
-                }`}
-                onClick={() => setPage("dashboard")}
-            >
-              <span className="nav-symbol">⌂</span>
-              Dashboard
-            </button>
-
-            {isManager && (
-                <button
-                    type="button"
-                    className={`nav-button ${
-                        page === "planner" ? "active" : ""
-                    }`}
-                    onClick={() => setPage("planner")}
+                <nav
+                    className="side-nav"
+                    aria-label="Main navigation"
                 >
-                  <span className="nav-symbol">▦</span>
-                  Route Planner
-                </button>
-            )}
+                    <button
+                        type="button"
+                        className={`nav-button ${
+                            page === "dashboard" ? "active" : ""
+                        }`}
+                        onClick={() => setPage("dashboard")}
+                    >
+                        <span className="nav-symbol">⌂</span>
+                        Dashboard
+                    </button>
 
-            <button
-                type="button"
-                className={`nav-button ${
-                    page === "tasks" ? "active" : ""
-                }`}
-                onClick={() => setPage("tasks")}
-            >
-              <span className="nav-symbol">☷</span>
+                    {isManager && (
+                        <button
+                            type="button"
+                            className={`nav-button ${
+                                page === "planner" ? "active" : ""
+                            }`}
+                            onClick={() => setPage("planner")}
+                        >
+                            <span className="nav-symbol">▦</span>
+                            Route Planner
+                        </button>
+                    )}
 
-              {isManager
-                  ? "Picking Tasks"
-                  : "My Picking Tasks"}
-            </button>
+                    <button
+                        type="button"
+                        className={`nav-button ${
+                            page === "tasks" ? "active" : ""
+                        }`}
+                        onClick={() => setPage("tasks")}
+                    >
+                        <span className="nav-symbol">☷</span>
 
-            {!isManager && (
-                <button
-                    type="button"
-                    className={`nav-button ${
-                        page === "completed" ? "active" : ""
-                    }`}
-                    onClick={() => setPage("completed")}
-                >
-                  <span className="nav-symbol">✓</span>
-                  Completed Orders
-                </button>
-            )}
+                        {isManager
+                            ? "Picking Tasks"
+                            : "My Picking Tasks"}
+                    </button>
 
-            {isManager && (
-                <>
-                  <button
-                      type="button"
-                      className={`nav-button ${
-                          page === "warehouses"
-                              ? "active"
-                              : ""
-                      }`}
-                      onClick={() =>
-                          setPage("warehouses")
-                      }
-                  >
+                    {!isManager && (
+                        <button
+                            type="button"
+                            className={`nav-button ${
+                                page === "completed" ? "active" : ""
+                            }`}
+                            onClick={() => setPage("completed")}
+                        >
+                            <span className="nav-symbol">✓</span>
+                            Completed Orders
+                        </button>
+                    )}
+
+                    {isManager && (
+                        <>
+                            <button
+                                type="button"
+                                className={`nav-button ${
+                                    page === "warehouses"
+                                        ? "active"
+                                        : ""
+                                }`}
+                                onClick={() =>
+                                    setPage("warehouses")
+                                }
+                            >
                                 <span className="nav-symbol">
                                     ▤
                                 </span>
 
-                    Warehouses
-                  </button>
+                                Warehouses
+                            </button>
 
-                  <button
-                      type="button"
-                      className={`nav-button ${
-                          page === "maps" ? "active" : ""
-                      }`}
-                      onClick={() => setPage("maps")}
-                  >
+                            <button
+                                type="button"
+                                className={`nav-button ${
+                                    page === "maps" ? "active" : ""
+                                }`}
+                                onClick={() => setPage("maps")}
+                            >
                                 <span className="nav-symbol">
                                     ▦
                                 </span>
 
-                    Warehouse Maps
-                  </button>
+                                Warehouse Maps
+                            </button>
 
-                  <button
-                      type="button"
-                      className={`nav-button ${
-                          page === "inventory"
-                              ? "active"
-                              : ""
-                      }`}
-                      onClick={() =>
-                          setPage("inventory")
-                      }
-                  >
+                            <button
+                                type="button"
+                                className={`nav-button ${
+                                    page === "inventory"
+                                        ? "active"
+                                        : ""
+                                }`}
+                                onClick={() =>
+                                    setPage("inventory")
+                                }
+                            >
                                 <span className="nav-symbol">
                                     ▣
                                 </span>
 
-                    Products &amp; Inventory
-                  </button>
+                                Products &amp; Inventory
+                            </button>
 
-                  <button
-                      type="button"
-                      className={`nav-button ${
-                          page === "users" ? "active" : ""
-                      }`}
-                      onClick={() => setPage("users")}
-                  >
+                            <button
+                                type="button"
+                                className={`nav-button ${
+                                    page === "users" ? "active" : ""
+                                }`}
+                                onClick={() => setPage("users")}
+                            >
                                 <span className="nav-symbol">
                                     ♙
                                 </span>
 
-                    User Management
-                  </button>
-                </>
-            )}
+                                User Management
+                            </button>
+                        </>
+                    )}
 
-            <button
-                type="button"
-                className={`nav-button ${
-                    page === "about" ? "active" : ""
-                }`}
-                onClick={() => setPage("about")}
-            >
-              <span className="nav-symbol">ⓘ</span>
+                    <button
+                        type="button"
+                        className={`nav-button ${
+                            page === "about" ? "active" : ""
+                        }`}
+                        onClick={() => setPage("about")}
+                    >
+                        <span className="nav-symbol">ⓘ</span>
 
-              About algorithms
-            </button>
-          </nav>
+                        About algorithms
+                    </button>
+                </nav>
 
-          <div className="sidebar-bottom">
-            <div className="sidebar-info">
-              <span className="status-dot" />
+                <div className="sidebar-bottom">
+                    <div className="sidebar-info">
+                        <span className="status-dot"/>
 
-              Spring Boot API
-            </div>
+                        Spring Boot API
+                    </div>
 
-            <small>Java 21 · React · PostgreSQL</small>
+                    <small>Java 21 · React · PostgreSQL</small>
 
-            <small>Academic project · 2026</small>
-          </div>
-        </aside>
+                    <small>Academic project · 2026</small>
+                </div>
+            </aside>
 
-        <div className="main-shell">
-          <header className="topbar">
-            <div className="breadcrumb">
-              Workspace <span>/</span>{" "}
-              <strong>{pageTitle}</strong>
-            </div>
+            <div className="main-shell">
+                <header className="topbar">
+                    <div className="breadcrumb">
+                        Workspace <span>/</span>{" "}
+                        <strong>{pageTitle}</strong>
+                    </div>
 
-            <div className="topbar-right">
+                    <div className="topbar-right">
                         <span className="environment-label">
                             LOCAL ENVIRONMENT
                         </span>
 
-              <button
-                  className="logout-button"
-                  onClick={() => void handleLogout()}
-                  disabled={loggingOut}
-                  type="button"
-              >
-                {loggingOut ? "Disconnecting..." : "Disconnect"}
-              </button>
+                        <button
+                            className="logout-button"
+                            onClick={() => void handleLogout()}
+                            disabled={loggingOut}
+                            type="button"
+                        >
+                            {loggingOut ? "Disconnecting..." : "Disconnect"}
+                        </button>
+                    </div>
+                </header>
+
+                <main className="main-content">
+                    {logoutError && <div className="error-message" role="alert">{logoutError}</div>}
+                    {page === "dashboard" ? (
+                        isManager ? (
+                            <ManagerDashboard
+                                username={currentUser.username}
+                                credentials={credentials}
+                                onWarehouses={() =>
+                                    setPage("warehouses")
+                                }
+                                onUsers={() => setPage("users")}
+                                onRoutes={() => setPage("planner")}
+                                onMaps={() => setPage("maps")}
+                                onTasks={() => setPage("tasks")}
+                            />
+                        ) : (
+                            <PickerDashboard
+                                username={currentUser.username}
+                                credentials={credentials}
+                                onRoutes={() => setPage("tasks")}
+                                onCompleted={() => setPage("completed")}
+                                onUnauthorized={clearAuthentication}
+                            />
+                        )
+                    ) : page === "tasks" ? (
+                        isManager ? (
+                            <PickingTasksPage credentials={credentials} role="MANAGER"/>
+                        ) : (
+                            <PickerWorkspace credentials={credentials} onUnauthorized={clearAuthentication}/>
+                        )
+                    ) : page === "completed" && !isManager ? (
+                        <CompletedOrdersPage
+                            credentials={credentials}
+                            onUnauthorized={clearAuthentication}
+                        />
+                    ) : page === "inventory" && isManager ? (
+                        <ProductsInventoryPage
+                            credentials={credentials}
+                        />
+                    ) : page === "maps" && isManager ? (
+                        <WarehouseMapsPage
+                            credentials={credentials}
+                        />
+                    ) : page === "warehouses" && isManager ? (
+                        <WarehousesPage
+                            credentials={credentials}
+                        />
+                    ) : page === "users" && isManager ? (
+                        <UsersPage
+                            credentials={credentials}
+                        />
+                    ) : page === "planner" && isManager ? (
+                        <RoutePlannerPage
+                            credentials={credentials}
+                            role="MANAGER"
+                            onUnauthorized={clearAuthentication}
+                        />
+                    ) : page === "about" ? (
+                        <AboutAlgorithms/>
+                    ) : (
+                        <div
+                            className="error-message"
+                            role="alert"
+                        >
+                            Access denied.
+                        </div>
+                    )}
+                </main>
+
+                <footer className="footer">
+                    Warehouse Picker Route Optimization Platform
+
+                    <span>Bachelor's project · 2026</span>
+                </footer>
             </div>
-          </header>
-
-          <main className="main-content">
-            {logoutError && <div className="error-message" role="alert">{logoutError}</div>}
-            {page === "dashboard" ? (
-                isManager ? (
-                    <ManagerDashboard
-                        username={currentUser.username}
-                        credentials={credentials}
-                        onWarehouses={() =>
-                            setPage("warehouses")
-                        }
-                        onUsers={() => setPage("users")}
-                        onRoutes={() => setPage("planner")}
-                        onMaps={() => setPage("maps")}
-                        onTasks={() => setPage("tasks")}
-                    />
-                ) : (
-                    <PickerDashboard
-                        username={currentUser.username}
-                        credentials={credentials}
-                        onRoutes={() => setPage("tasks")}
-                        onCompleted={() => setPage("completed")}
-                        onUnauthorized={clearAuthentication}
-                    />
-                )
-            ) : page === "tasks" ? (
-                isManager ? (
-                    <PickingTasksPage credentials={credentials} role="MANAGER" />
-                ) : (
-                    <PickerWorkspace credentials={credentials} onUnauthorized={clearAuthentication} />
-                )
-            ) : page === "completed" && !isManager ? (
-                <CompletedOrdersPage
-                    credentials={credentials}
-                    onUnauthorized={clearAuthentication}
-                />
-            ) : page === "inventory" && isManager ? (
-                <ProductsInventoryPage
-                    credentials={credentials}
-                />
-            ) : page === "maps" && isManager ? (
-                <WarehouseMapsPage
-                    credentials={credentials}
-                />
-            ) : page === "warehouses" && isManager ? (
-                <WarehousesPage
-                    credentials={credentials}
-                />
-            ) : page === "users" && isManager ? (
-                <UsersPage
-                    credentials={credentials}
-                />
-            ) : page === "planner" && isManager ? (
-                <RoutePlannerPage
-                    credentials={credentials}
-                    role="MANAGER"
-                    onUnauthorized={clearAuthentication}
-                />
-            ) : page === "about" ? (
-                <AboutAlgorithms />
-            ) : (
-                <div
-                    className="error-message"
-                    role="alert"
-                >
-                  Access denied.
-                </div>
-            )}
-          </main>
-
-          <footer className="footer">
-            Warehouse Picker Route Optimization Platform
-
-            <span>Bachelor's project · 2026</span>
-          </footer>
         </div>
-      </div>
-  );
+    );
 }

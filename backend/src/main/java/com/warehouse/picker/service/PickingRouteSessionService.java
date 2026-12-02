@@ -271,10 +271,17 @@ public class PickingRouteSessionService {
         return new ResponseStatusException(HttpStatus.CONFLICT, message);
     }
 
-    private record Graph(List<WarehouseNode> nodes, List<WarehouseEdge> edges) {}
-    public record MapNode(Long id, String code, String type, BigDecimal x, BigDecimal y) {}
-    public record MapEdge(Long fromNodeId, Long toNodeId, BigDecimal distanceM, boolean bidirectional) {}
-    public record PickingMap(Long taskId, Long warehouseId, List<MapNode> nodes, List<MapEdge> edges) {}
+    private record Graph(List<WarehouseNode> nodes, List<WarehouseEdge> edges) {
+    }
+
+    public record MapNode(Long id, String code, String type, BigDecimal x, BigDecimal y) {
+    }
+
+    public record MapEdge(Long fromNodeId, Long toNodeId, BigDecimal distanceM, boolean bidirectional) {
+    }
+
+    public record PickingMap(Long taskId, Long warehouseId, List<MapNode> nodes, List<MapEdge> edges) {
+    }
 
     public record SavedRoute(
 
@@ -289,11 +296,11 @@ public class PickingRouteSessionService {
 
             @Schema(
                     description = """
-                        Saved route information. The optimized field contains
-                        the selected route. The recommendedAlgorithm field
-                        identifies the selected strategy. The sShape field
-                        is null for a saved route session.
-                        """
+                            Saved route information. The optimized field contains
+                            the selected route. The recommendedAlgorithm field
+                            identifies the selected strategy. The sShape field
+                            is null for a saved route session.
+                            """
             )
             RouteCalculationService.RouteComparison comparison,
 

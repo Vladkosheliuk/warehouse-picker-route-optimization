@@ -1,15 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiRequest, resetSessionClient, SESSION_EXPIRED_EVENT } from "../api/client";
-import { getCurrentUser, signIn, signOut } from "../api/auth";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {apiRequest, resetSessionClient, SESSION_EXPIRED_EVENT} from "../api/client";
+import {getCurrentUser, signIn, signOut} from "../api/auth";
 
-const picker = { username: "picker", role: "PICKER" };
-const csrf = { headerName: "X-XSRF-TOKEN", token: "test-csrf-token" };
+const picker = {username: "picker", role: "PICKER"};
+const csrf = {headerName: "X-XSRF-TOKEN", token: "test-csrf-token"};
 const fetchMock = vi.fn<typeof fetch>();
 
 function json(value: unknown, status = 200) {
     return new Response(JSON.stringify(value), {
         status,
-        headers: { "Content-Type": "application/json" },
+        headers: {"Content-Type": "application/json"},
     });
 }
 
@@ -30,7 +30,7 @@ afterEach(() => {
 describe("browser JWT authentication", () => {
     it("authenticates using JSON login, CSRF and an HttpOnly JWT cookie", async () => {
         fetchMock.mockResolvedValueOnce(json(csrf))
-            .mockResolvedValueOnce(new Response(null, { status: 204 }))
+            .mockResolvedValueOnce(new Response(null, {status: 204}))
             .mockResolvedValueOnce(json(picker));
 
         await expect(signIn("picker", "test-password")).resolves.toEqual(picker);
@@ -39,7 +39,10 @@ describe("browser JWT authentication", () => {
         ]);
         expect(headers(1).get("X-XSRF-TOKEN")).toBe(csrf.token);
         expect(headers(1).get("Authorization")).toBeNull();
-        expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ username: "picker", password: "test-password" });
+        expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
+            username: "picker",
+            password: "test-password"
+        });
         expect(headers(1).get("Content-Type")).toBe("application/json");
         expect(fetchMock.mock.calls[2][1]?.credentials).toBe("same-origin");
         expect(headers(2).get("Authorization")).toBeNull();
@@ -55,12 +58,12 @@ describe("browser JWT authentication", () => {
     it("obtains a fresh CSRF token for each session mutation", async () => {
         fetchMock
             .mockResolvedValueOnce(json(csrf))
-            .mockResolvedValueOnce(new Response(null, { status: 204 }))
+            .mockResolvedValueOnce(new Response(null, {status: 204}))
             .mockResolvedValueOnce(json({
                 ...csrf,
                 token: "new-token",
             }))
-            .mockResolvedValueOnce(new Response(null, { status: 204 }));
+            .mockResolvedValueOnce(new Response(null, {status: 204}));
 
         const credentials = {
             username: "picker",
@@ -121,8 +124,8 @@ describe("browser JWT authentication", () => {
         await expect(
             apiRequest(
                 "/tasks/1/start",
-                { username: "picker" },
-                { method: "POST" }
+                {username: "picker"},
+                {method: "POST"}
             )
         ).resolves.toBeUndefined();
 
@@ -156,9 +159,9 @@ describe("browser JWT authentication", () => {
         const expired = vi.fn();
         window.addEventListener(SESSION_EXPIRED_EVENT, expired);
         try {
-            fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
-            await expect(apiRequest("/tasks/my", { username: "picker" }))
-                .rejects.toMatchObject({ status: 401 });
+            fetchMock.mockResolvedValueOnce(new Response(null, {status: 401}));
+            await expect(apiRequest("/tasks/my", {username: "picker"}))
+                .rejects.toMatchObject({status: 401});
             expect(expired).toHaveBeenCalledOnce();
         } finally {
             window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
@@ -167,7 +170,7 @@ describe("browser JWT authentication", () => {
 
     it("logs out with a CSRF-protected POST and no Basic header", async () => {
         fetchMock.mockResolvedValueOnce(json(csrf))
-            .mockResolvedValueOnce(new Response(null, { status: 204 }));
+            .mockResolvedValueOnce(new Response(null, {status: 204}));
         await signOut("picker");
         expect(fetchMock.mock.calls[1][0]).toBe("/api/auth/logout");
         expect(fetchMock.mock.calls[1][1]?.method).toBe("POST");
@@ -177,7 +180,7 @@ describe("browser JWT authentication", () => {
 
     it("preserves explicit Basic API-client compatibility", async () => {
         fetchMock.mockResolvedValueOnce(json(picker));
-        await getCurrentUser({ username: "picker", password: "test-password" });
+        await getCurrentUser({username: "picker", password: "test-password"});
         expect(headers(0).get("Authorization")).toBe(`Basic ${btoa("picker:test-password")}`);
         expect(fetchMock.mock.calls[0][1]?.credentials).toBe("omit");
     });

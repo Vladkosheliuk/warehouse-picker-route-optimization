@@ -2,7 +2,7 @@ name: Playwright E2E
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     paths:
       - 'backend/**'
       - 'frontend/**'

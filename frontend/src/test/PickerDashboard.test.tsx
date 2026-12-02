@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 
 import PickerDashboard from "../pages/PickerDashboard";
-import { listMyTasks } from "../api/pickingTasks";
-import type { PickingTask } from "../api/pickingTasks";
-import type { Credentials } from "../api/client";
+import {listMyTasks} from "../api/pickingTasks";
+import type {PickingTask} from "../api/pickingTasks";
+import type {Credentials} from "../api/client";
 
 vi.mock("../api/pickingTasks", () => ({
     listMyTasks: vi.fn(),
@@ -50,7 +50,7 @@ function taskWithQuantity(
     startedAt: string | null = null,
     completedAt: string | null = null
 ): PickingTask {
-    const task = createTask({ id, status, startedAt, completedAt });
+    const task = createTask({id, status, startedAt, completedAt});
 
     return {
         ...task,
@@ -82,10 +82,10 @@ function expectMetric(label: string, value: string) {
     const statistics = screen.getByRole("region", {
         name: "Picking statistics",
     });
-    const card = within(statistics).getByText(label, { exact: true }).closest("article");
+    const card = within(statistics).getByText(label, {exact: true}).closest("article");
 
     expect(card).not.toBeNull();
-    expect(within(card!).getByText(value, { exact: true })).toBeInTheDocument();
+    expect(within(card!).getByText(value, {exact: true})).toBeInTheDocument();
 }
 
 describe("PickerDashboard", () => {
@@ -95,9 +95,9 @@ describe("PickerDashboard", () => {
     });
 
     it("displays the workspace and loads tasks using the provided credentials", async () => {
-        const { props } = renderDashboard();
+        const {props} = renderDashboard();
 
-        expect(screen.getByRole("heading", { name: "Picker Dashboard" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", {name: "Picker Dashboard"})).toBeInTheDocument();
         expect(screen.getByText(/Welcome back, picker_test/)).toBeInTheDocument();
 
         await screen.findByText("No active orders assigned to you.");
@@ -107,10 +107,10 @@ describe("PickerDashboard", () => {
     });
 
     it("updates the displayed username", async () => {
-        const { rerender, props } = renderDashboard();
+        const {rerender, props} = renderDashboard();
         await screen.findByText("No active orders assigned to you.");
 
-        rerender(<PickerDashboard {...props} username="another_picker" />);
+        rerender(<PickerDashboard {...props} username="another_picker"/>);
 
         expect(screen.getByText(/Welcome back, another_picker/)).toBeInTheDocument();
     });
@@ -149,11 +149,11 @@ describe("PickerDashboard", () => {
     });
 
     it("opens the picking workspace and completed order history", async () => {
-        const { props } = renderDashboard();
+        const {props} = renderDashboard();
         await screen.findByText("No active orders assigned to you.");
 
-        fireEvent.click(screen.getByRole("button", { name: /view my orders/i }));
-        fireEvent.click(screen.getByRole("button", { name: /view order history/i }));
+        fireEvent.click(screen.getByRole("button", {name: /view my orders/i}));
+        fireEvent.click(screen.getByRole("button", {name: /view order history/i}));
 
         expect(props.onRoutes).toHaveBeenCalledTimes(1);
         expect(props.onCompleted).toHaveBeenCalledTimes(1);
@@ -167,7 +167,7 @@ describe("PickerDashboard", () => {
         renderDashboard();
         await screen.findByText("No active orders assigned to you.");
 
-        fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+        fireEvent.click(screen.getByRole("button", {name: "Refresh"}));
 
         await screen.findByRole("progressbar");
         expect(mockListMyTasks).toHaveBeenCalledTimes(2);
@@ -186,7 +186,7 @@ describe("PickerDashboard", () => {
 
     it("calls the unauthorized callback on an authentication error", async () => {
         mockListMyTasks.mockRejectedValueOnce(new Error("Invalid username or password"));
-        const { props } = renderDashboard();
+        const {props} = renderDashboard();
 
         await waitFor(() => {
             expect(props.onUnauthorized).toHaveBeenCalledTimes(1);

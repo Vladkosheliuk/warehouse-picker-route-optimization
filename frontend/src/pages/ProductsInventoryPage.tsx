@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
-import type { Credentials } from "../api/client";
-import { getWarehouses } from "../api/warehouses";
-import { getWarehouseMap } from "../api/warehouseMaps";
+import {useEffect, useRef, useState} from "react";
+import type {FormEvent} from "react";
+import type {Credentials} from "../api/client";
+import {getWarehouses} from "../api/warehouses";
+import {getWarehouseMap} from "../api/warehouseMaps";
 import {
     addInventory,
     getInventory,
     importInventory,
     updateInventory,
 } from "../api/inventory";
-import type { Warehouse } from "../types/warehouse";
-import type { InventoryInput, InventoryItem } from "../types/inventory";
+import type {Warehouse} from "../types/warehouse";
+import type {InventoryInput, InventoryItem} from "../types/inventory";
 import InventoryCsvImport from "../components/InventoryCsvImport";
 import "./ProductsInventoryPage.css";
 import "./InventoryCsvImport.css";

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import {useEffect, useMemo, useState} from "react";
 
-import type { Credentials } from "../api/client";
-import type { PickingTask } from "../api/pickingTasks";
-import { listMyTasks } from "../api/pickingTasks";
+import type {Credentials} from "../api/client";
+import type {PickingTask} from "../api/pickingTasks";
+import {listMyTasks} from "../api/pickingTasks";
 
 import "./PickingTasksPage.css";
 import "./CompletedOrdersPage.css";

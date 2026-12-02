@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import type { ChangeEvent } from "react";
-import type { Credentials } from "../api/client";
-import { getWarehouses } from "../api/warehouses";
-import { getWarehouseMap, importWarehouseMap } from "../api/warehouseMaps";
-import type { Warehouse } from "../types/warehouse";
+import {useEffect, useRef, useState} from "react";
+import type {ChangeEvent} from "react";
+import type {Credentials} from "../api/client";
+import {getWarehouses} from "../api/warehouses";
+import {getWarehouseMap, importWarehouseMap} from "../api/warehouseMaps";
+import type {Warehouse} from "../types/warehouse";
 import type {
     WarehouseMap,
     WarehouseMapEdge,
@@ -145,7 +145,7 @@ function parseMapJson(value: unknown): WarehouseMap {
     });
 
     validateConnectivity(nodes, edges);
-    return { nodes, edges };
+    return {nodes, edges};
 }
 
 function sameMap(first: WarehouseMap, second: WarehouseMap): boolean {
@@ -166,7 +166,7 @@ function isUncertainImport(cause: unknown): boolean {
         (cause.name === "TimeoutError" || cause.name === "AbortError"));
 }
 
-export default function WarehouseMapsPage({ credentials }: Props) {
+export default function WarehouseMapsPage({credentials}: Props) {
     const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
     const [warehouseId, setWarehouseId] = useState("");
     const [savedMap, setSavedMap] = useState<WarehouseMap | null>(null);
@@ -197,14 +197,20 @@ export default function WarehouseMapsPage({ credentials }: Props) {
         setWarehousesLoading(true);
         setWarehousesError("");
         getWarehouses(credentials)
-            .then((data) => { if (active) setWarehouses(data); })
+            .then((data) => {
+                if (active) setWarehouses(data);
+            })
             .catch((cause: unknown) => {
                 if (active) setWarehousesError(
                     cause instanceof Error ? cause.message : "Cannot load warehouses."
                 );
             })
-            .finally(() => { if (active) setWarehousesLoading(false); });
-        return () => { active = false; };
+            .finally(() => {
+                if (active) setWarehousesLoading(false);
+            });
+        return () => {
+            active = false;
+        };
     }, [credentials, warehousesRefresh]);
 
     useEffect(() => {
@@ -213,15 +219,21 @@ export default function WarehouseMapsPage({ credentials }: Props) {
         setLoading(true);
         setMapLoadError("");
         getWarehouseMap(Number(warehouseId), credentials)
-            .then((map) => { if (active) setSavedMap(map); })
+            .then((map) => {
+                if (active) setSavedMap(map);
+            })
             .catch((cause: unknown) => {
                 if (active) {
                     setSavedMap(null);
                     setMapLoadError(cause instanceof Error ? cause.message : "Cannot load warehouse map.");
                 }
             })
-            .finally(() => { if (active) setLoading(false); });
-        return () => { active = false; };
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+        return () => {
+            active = false;
+        };
     }, [warehouseId, credentials, mapRefresh]);
 
     function clearPreview() {
@@ -333,7 +345,7 @@ export default function WarehouseMapsPage({ credentials }: Props) {
 
     function exportMap() {
         if (!savedMap || !warehouseId || !hasSavedMap || loading || busy) return;
-        const blob = new Blob([JSON.stringify(savedMap, null, 2)], { type: "application/json" });
+        const blob = new Blob([JSON.stringify(savedMap, null, 2)], {type: "application/json"});
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
@@ -430,17 +442,21 @@ export default function WarehouseMapsPage({ credentials }: Props) {
                                     <span>{displayedMap.nodes.length} nodes</span>
                                     <span>{displayedMap.edges.length} edges</span>
                                 </div>
-                                {previewMap && !importing && <p className="warehouse-map-warning">Preview only. This map has not been saved.</p>}
+                                {previewMap && !importing &&
+                                    <p className="warehouse-map-warning">Preview only. This map has not been saved.</p>}
                                 {importing && <p className="warehouse-map-help" role="status">
                                     {checkingImport ? "Checking whether the map was saved..." : "Saving the map to the database. Large layouts may take longer."}
                                 </p>}
-                                <InteractiveWarehouseMap key={`${warehouseId}-${previewMap ? "preview" : "saved"}-${mapRefresh}`} map={displayedMap} />
+                                <InteractiveWarehouseMap
+                                    key={`${warehouseId}-${previewMap ? "preview" : "saved"}-${mapRefresh}`}
+                                    map={displayedMap}/>
                                 <div className="warehouse-map-legend">
                                     <span>● Entrance</span><span>● Exit</span><span>● Storage</span><span>● Intersection</span>
                                 </div>
                             </>
                         ) : savedMap && !hasSavedMap ? (
-                            <div className="warehouse-map-empty">This warehouse has no map yet. Generate a layout or choose a JSON file to preview.</div>
+                            <div className="warehouse-map-empty">This warehouse has no map yet. Generate a layout or
+                                choose a JSON file to preview.</div>
                         ) : (
                             <div className="warehouse-map-empty">No map available to display.</div>
                         )}
@@ -449,17 +465,23 @@ export default function WarehouseMapsPage({ credentials }: Props) {
                     <section className="warehouse-map-panel">
                         <span className="eyebrow">JSON OPERATIONS</span>
                         <h2>Import / Export</h2>
-                        <p className="warehouse-map-help">Select a JSON file to validate and preview the layout before importing it into the database.</p>
+                        <p className="warehouse-map-help">Select a JSON file to validate and preview the layout before
+                            importing it into the database.</p>
                         <input ref={fileInputRef} type="file" accept=".json,application/json"
                                aria-label="Warehouse map JSON file" onChange={handleFileChange}
-                               disabled={!canImport || Boolean(previewMap)} hidden />
+                               disabled={!canImport || Boolean(previewMap)} hidden/>
                         <button className="primary-button warehouse-map-button" type="button"
-                                disabled={!canImport || Boolean(previewMap)} onClick={() => fileInputRef.current?.click()}>
+                                disabled={!canImport || Boolean(previewMap)}
+                                onClick={() => fileInputRef.current?.click()}>
                             {reading ? "Validating JSON..." : "Choose JSON Map"}
                         </button>
                         <button className="warehouse-map-secondary" type="button"
                                 disabled={!canImport || Boolean(previewMap)}
-                                onClick={() => { setError(""); setSuccess(""); setGeneratorOpen(true); }}>
+                                onClick={() => {
+                                    setError("");
+                                    setSuccess("");
+                                    setGeneratorOpen(true);
+                                }}>
                             Generate warehouse layout
                         </button>
                         {fileName && <p className="warehouse-map-filename">Selected: {fileName}</p>}
@@ -473,12 +495,15 @@ export default function WarehouseMapsPage({ credentials }: Props) {
                                         onClick={clearPreview}>{generatorOpen ? "Back to generator" : "Cancel preview"}</button>
                             </div>
                         )}
-                        {hasSavedMap && <p className="warehouse-map-warning">This warehouse already has a map. Import is disabled to protect existing data.</p>}
+                        {hasSavedMap &&
+                            <p className="warehouse-map-warning">This warehouse already has a map. Import is disabled to
+                                protect existing data.</p>}
                         <button className="warehouse-map-secondary warehouse-map-export" type="button"
                                 onClick={exportMap} disabled={!hasSavedMap || loading || busy}>
                             Export saved JSON
                         </button>
-                        <p className="warehouse-map-help">The Spring Boot Backend validates the map again before saving it. Existing maps cannot be overwritten.</p>
+                        <p className="warehouse-map-help">The Spring Boot Backend validates the map again before saving
+                            it. Existing maps cannot be overwritten.</p>
                     </section>
                 </div>
             )}

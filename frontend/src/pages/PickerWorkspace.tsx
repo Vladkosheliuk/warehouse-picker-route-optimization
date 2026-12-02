@@ -1,18 +1,18 @@
-import { useEffect, useState } from "react";
-import type { Credentials } from "../api/client";
-import type { PickingTask } from "../api/pickingTasks";
-import type { RouteComparison } from "../types/route";
+import {useEffect, useState} from "react";
+import type {Credentials} from "../api/client";
+import type {PickingTask} from "../api/pickingTasks";
+import type {RouteComparison} from "../types/route";
 import PickingRouteMap, {
     validatePickingMap,
 } from "../components/PickingRouteMap";
 
-import { useConfirmDialog } from "../components/useConfirmDialog";
+import {useConfirmDialog} from "../components/useConfirmDialog";
 import {
     buildPickingRoute,
     confirmPickingStop,
     restorePickingRoute,
 } from "../api/pickingRouteSession";
-import type { SavedPickingRoute } from "../api/pickingRouteSession";
+import type {SavedPickingRoute} from "../api/pickingRouteSession";
 
 import {
     listMyTasks,
@@ -134,7 +134,7 @@ export default function PickerWorkspace({
     const [success, setSuccess] = useState("");
     const [routeCheckedFor, setRouteCheckedFor] = useState<number | null>(null);
     const [restoreVersion, setRestoreVersion] = useState(0);
-    const { confirm, confirmationDialog } = useConfirmDialog();
+    const {confirm, confirmationDialog} = useConfirmDialog();
 
     useEffect(() => {
         let active = true;
@@ -235,7 +235,9 @@ export default function PickerWorkspace({
                 if (active) setRouteCheckedFor(selectedId);
             });
 
-        return () => { active = false; };
+        return () => {
+            active = false;
+        };
     }, [selectedId, selectedStatus, credentials, onUnauthorized, restoreVersion]);
 
     const totalUnits =
@@ -431,7 +433,7 @@ export default function PickerWorkspace({
                 updatedItem?.collectedQuantity !== currentItem.collectedQuantity + quantity) {
                 throw new Error("Task progress changed. Refresh before continuing.");
             }
-            const nextSession = { ...session, step: result.step };
+            const nextSession = {...session, step: result.step};
             validateSession(updated, nextSession);
             updateTask(updated);
             setSession(nextSession);

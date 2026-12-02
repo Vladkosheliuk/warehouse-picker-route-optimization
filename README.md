@@ -21,7 +21,7 @@ Pickers can follow calculated routes, confirm collected
 products and track their progress through an interactive
 warehouse map.
 
-The system compares a weight-aware routing heuristic with
+The system compares a load-aware routing algorithm with
 the S-shape picking strategy to evaluate walking distance
 and accumulated load-distance.
 
@@ -46,7 +46,7 @@ warehouse picking operations.
 - Create and assign picking tasks to warehouse employees.
 - Calculate and store picking routes.
 - Consider product weight during route optimization.
-- Compare the weight-aware heuristic with the S-shape baseline.
+- Compare the load-aware optimization algorithm with the S-shape baseline.
 - Provide interactive route visualization and progress tracking.
 - Ensure secure access and persistent application data.
 - Evaluate the implemented solution through reproducible tests.
@@ -74,17 +74,13 @@ warehouse picking operations.
 
 ## Route Optimization
 
-The application uses Dijkstra's algorithm to calculate
-shortest paths within the warehouse graph.
+The application uses Dijkstra's algorithm to calculate shortest paths within the warehouse graph.
 
-Two picking strategies are implemented:
+The load-aware optimizer combines walking distance and accumulated carried weight when determining the picking sequence. It uses dynamic programming for tasks with up to 16 distinct picking locations and heuristic search for larger tasks.
 
-- **Weight-aware heuristic:** considers travel distance
-  and product weight when selecting collection locations.
-- **S-shape:** follows an alternating aisle traversal pattern
-  and serves as a comparison baseline.
+When products are available at multiple storage positions, the inventory optimizer can evaluate alternative collection locations.
 
-The routes are evaluated using the following metrics:
+The S-shape strategy serves as the baseline for route comparison.
 
 | Metric | Unit |
 |---|---|
@@ -93,12 +89,11 @@ The routes are evaluated using the following metrics:
 | Route calculation time | ms |
 | Picking stops | count |
 
-The evaluation targets are a 10% reduction in walking
-distance and a 5% reduction in load-distance compared
-with the S-shape baseline.
+The evaluation targets are a 10% reduction in walking distance and a 5% reduction in load-distance compared with the S-shape baseline.
 
-These targets are evaluated experimentally and are not
-guaranteed for every picking task.
+The recommended route is selected based on both distance and load-distance. The evaluation targets are not guaranteed for every picking task.
+
+See [Architecture Documentation](docs/ARCHITECTURE.md#6-route-optimization) for implementation details.
 
 ## Technology Stack
 
@@ -145,7 +140,7 @@ Requirements:
 
 - Java 21
 - PostgreSQL
-- Node.js and npm for frontend development
+- Node.js 22 and npm for frontend development
 - Docker for integration testing
 
 Configure the database using the instructions in

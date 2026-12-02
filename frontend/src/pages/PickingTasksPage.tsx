@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
-import type { Credentials } from "../api/client";
+import {useEffect, useState} from "react";
+import type {FormEvent} from "react";
+import type {Credentials} from "../api/client";
 import PickerWorkspace from "./PickerWorkspace";
-import type { Warehouse } from "../types/warehouse";
-import type { RouteComparison } from "../types/route";
-import type { WarehouseUser } from "../api/users";
+import type {Warehouse} from "../types/warehouse";
+import type {RouteComparison} from "../types/route";
+import type {WarehouseUser} from "../api/users";
 
-import { getWarehouses } from "../api/warehouses";
-import { getUsers } from "../api/users";
+import {getWarehouses} from "../api/warehouses";
+import {getUsers} from "../api/users";
 
 import {
     assignPickingTask,
@@ -54,7 +54,7 @@ function ManagerPickingTasksPage({
     const [pickerId, setPickerId] = useState("");
 
     const [draftItems, setDraftItems] = useState<DraftItem[]>([
-        { productId: "", quantity: "1" },
+        {productId: "", quantity: "1"},
     ]);
 
     const [assignedTo, setAssignedTo] =
@@ -259,7 +259,7 @@ function ManagerPickingTasksPage({
 
             await refreshTasks();
 
-            setDraftItems([{ productId: "", quantity: "1" }]);
+            setDraftItems([{productId: "", quantity: "1"}]);
             setSuccess(
                 `Picking task #${created.id} created and assigned.`
             );
@@ -308,7 +308,7 @@ function ManagerPickingTasksPage({
     ) {
         setDraftItems((previous) =>
             previous.map((item, i) =>
-                i === index ? { ...item, [field]: value } : item
+                i === index ? {...item, [field]: value} : item
             )
         );
     }
@@ -386,7 +386,7 @@ function ManagerPickingTasksPage({
                             onChange={(event) => {
                                 setWarehouseId(event.target.value);
                                 setDraftItems([
-                                    { productId: "", quantity: "1" },
+                                    {productId: "", quantity: "1"},
                                 ]);
                             }}
                             required
@@ -492,7 +492,7 @@ function ManagerPickingTasksPage({
                                 onClick={() =>
                                     setDraftItems((previous) => [
                                         ...previous,
-                                        { productId: "", quantity: "1" },
+                                        {productId: "", quantity: "1"},
                                     ])
                                 }
                                 disabled={products.length === 0}
@@ -843,7 +843,7 @@ function ManagerPickingTasksPage({
 
 export default function PickingTasksPage(props: Props) {
     if (props.role === "PICKER") {
-        return <PickerWorkspace credentials={props.credentials} />;
+        return <PickerWorkspace credentials={props.credentials}/>;
     }
 
     return <ManagerPickingTasksPage {...props} />;

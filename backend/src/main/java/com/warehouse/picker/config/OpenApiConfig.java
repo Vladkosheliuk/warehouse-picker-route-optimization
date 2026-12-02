@@ -113,8 +113,7 @@ public class OpenApiConfig {
                                 addError(responses, "409", "Warehouse already contains a map");
                             }
 
-                            case "getMap" ->
-                                    addError(responses, "404", "Warehouse not found");
+                            case "getMap" -> addError(responses, "404", "Warehouse not found");
 
                             case "createUser" -> {
                                 addError(responses, "400", "Invalid user data");
@@ -198,8 +197,7 @@ public class OpenApiConfig {
                                 );
                             }
 
-                            case "getById" ->
-                                    addError(responses, "404", "Picking task not found");
+                            case "getById" -> addError(responses, "404", "Picking task not found");
 
                             case "getProducts" -> {
                                 responses.addApiResponse(

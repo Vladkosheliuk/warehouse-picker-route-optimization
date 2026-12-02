@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import type { SubmitEvent } from "react";
+import {useEffect, useState} from "react";
+import type {SubmitEvent} from "react";
 import WarehouseDeleteDialog from "../components/WarehouseDeleteDialog";
 
-import type { Credentials } from "../api/client";
+import type {Credentials} from "../api/client";
 import {
     getWarehouses,
     createWarehouse,
@@ -10,7 +10,7 @@ import {
     deleteWarehouse,
 } from "../api/warehouses";
 
-import type { Warehouse } from "../types/warehouse";
+import type {Warehouse} from "../types/warehouse";
 
 import "./WarehousesPage.css";
 
@@ -26,7 +26,7 @@ interface FieldErrors {
 const MAX_NAME_LENGTH = 150;
 const MAX_DESCRIPTION_LENGTH = 1000;
 
-export default function WarehousesPage({ credentials }: Props) {
+export default function WarehousesPage({credentials}: Props) {
     const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
 
     const [loading, setLoading] = useState(true);

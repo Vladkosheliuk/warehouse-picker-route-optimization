@@ -19,7 +19,6 @@ export default class AppErrorBoundary extends Component<Props, State> {
     }
 
     componentDidCatch(error: Error, info: ErrorInfo): void {
-        // Do not include credentials, headers, or API response bodies here.
         console.error("Unexpected application rendering error", error.name, info.componentStack);
     }
 

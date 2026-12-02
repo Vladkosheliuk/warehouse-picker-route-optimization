@@ -1,4 +1,3 @@
-
 package com.warehouse.picker.algorithm;
 
 import com.warehouse.picker.entity.WarehouseEdge;
@@ -317,7 +316,7 @@ public class RouteOptimizer {
         for (int i = 0; i < n; i++) {
 
             double candidate = cost[mask][i]
-                    + (1 + search.lambda)
+                    + (1 + search.lambda * carried[mask])
                     * search.distance(i, search.end);
 
             if (candidate < best) {

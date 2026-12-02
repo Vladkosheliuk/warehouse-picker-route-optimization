@@ -58,17 +58,17 @@ public class PickingTaskController {
     @Operation(
             summary = "Create and assign a picking task (MANAGER)",
             description = """
-                Creates a picking task for the selected warehouse,
-                products, quantities and active picker.
+                    Creates a picking task for the selected warehouse,
+                    products, quantities and active picker.
 
-                Validates product availability and prepares
-                the recommended picking route.
+                    Validates product availability and prepares
+                    the recommended picking route.
 
-                Task creation and route preparation are performed
-                within the same transaction.
+                    Task creation and route preparation are performed
+                    within the same transaction.
 
-                If route preparation fails, the task is not saved.
-                """
+                    If route preparation fails, the task is not saved.
+                    """
     )
     public TaskResponse create(
             @Valid @RequestBody CreateRequest request,
@@ -81,15 +81,15 @@ public class PickingTaskController {
     @Operation(
             summary = "Assign or reassign a picking task (MANAGER)",
             description = """
-                Assigns a new or previously assigned task
-                to an active picker.
+                    Assigns a new or previously assigned task
+                    to an active picker.
 
-                Prepares the recommended picking route
-                or restores the existing saved route.
+                    Prepares the recommended picking route
+                    or restores the existing saved route.
 
-                Assignment and route preparation are performed
-                within the same transaction.
-                """
+                    Assignment and route preparation are performed
+                    within the same transaction.
+                    """
     )
     public TaskResponse assign(
             @PathVariable Long id,

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
-import type { Credentials } from "../api/client";
+import {useEffect, useState} from "react";
+import type {FormEvent} from "react";
+import type {Credentials} from "../api/client";
 import {
     createUser,
     getUsers,
@@ -15,7 +15,7 @@ interface Props {
     credentials: Credentials;
 }
 
-export default function UsersPage({ credentials }: Props) {
+export default function UsersPage({credentials}: Props) {
     const [users, setUsers] = useState<WarehouseUser[]>([]);
 
     const [loading, setLoading] = useState(true);

@@ -1,4 +1,4 @@
-import type { WarehouseMap, WarehouseMapNode, WarehouseMapEdge } from "../types/warehouseMap";
+import type {WarehouseMap, WarehouseMapNode, WarehouseMapEdge} from "../types/warehouseMap";
 
 export interface LayoutOptions {
     aisles: number;
@@ -17,13 +17,14 @@ export const DEFAULT_LAYOUT: LayoutOptions = {
 };
 
 export function generateWarehouseLayout(options: LayoutOptions): WarehouseMap {
-    const { aisles, locationsPerAisle, aisleSpacing, locationSpacing, exitSide } = options;
+    const {aisles, locationsPerAisle, aisleSpacing, locationSpacing, exitSide} = options;
     if (!Number.isInteger(aisles) || aisles < 1 || aisles > 50) {
         throw new Error("Number of aisles must be an integer between 1 and 50.");
     }
     if (!Number.isInteger(locationsPerAisle) || locationsPerAisle < 1 || locationsPerAisle > 100) {
         throw new Error("Locations per aisle must be an integer between 1 and 100.");
     }
+
     function toCentimeters(value: number): number {
         const scaled = value * 100;
         if (!Number.isFinite(value) || value < 0.1 || value > 100 ||
@@ -32,6 +33,7 @@ export function generateWarehouseLayout(options: LayoutOptions): WarehouseMap {
         }
         return Math.round(scaled);
     }
+
     const dx = toCentimeters(aisleSpacing);
     const dy = toCentimeters(locationSpacing);
     if (exitSide !== "front" && exitSide !== "back") {
@@ -44,16 +46,21 @@ export function generateWarehouseLayout(options: LayoutOptions): WarehouseMap {
 
     const nodes: WarehouseMapNode[] = [];
     const edges: WarehouseMapEdge[] = [];
+
     function node(code: string, type: WarehouseMapNode["type"], x: number, y: number) {
-        const item = { code, type, x: x / 100, y: y / 100 };
+        const item = {code, type, x: x / 100, y: y / 100};
         nodes.push(item);
         return item;
     }
+
     function connect(from: WarehouseMapNode, to: WarehouseMapNode) {
-        edges.push({ from: from.code, to: to.code,
+        edges.push({
+            from: from.code, to: to.code,
             distanceM: Math.round(Math.hypot(to.x - from.x, to.y - from.y) * 100) / 100,
-            bidirectional: true });
+            bidirectional: true
+        });
     }
+
     const length = (locationsPerAisle + 1) * dy;
     const entry = node("ENTRY", "ENTRANCE", 0, 0);
     const front: WarehouseMapNode[] = [];
@@ -80,5 +87,5 @@ export function generateWarehouseLayout(options: LayoutOptions): WarehouseMap {
     const exit = node("EXIT", "EXIT", (aisles + 1) * dx, exitSide === "back" ? length : 0);
     connect(entry, front[0]);
     connect(exitSide === "back" ? back[aisles - 1] : front[aisles - 1], exit);
-    return { nodes, edges };
+    return {nodes, edges};
 }

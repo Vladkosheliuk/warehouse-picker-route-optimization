@@ -50,15 +50,15 @@ public class AuthController {
     @Operation(
             summary = "Get a CSRF token for browser requests",
             description = """
-                Returns a CSRF token and its header name.
+                    Returns a CSRF token and its header name.
 
-                The browser must retain the corresponding CSRF cookie
-                and include the returned token in subsequent requests
-                that modify application data.
+                    The browser must retain the corresponding CSRF cookie
+                    and include the returned token in subsequent requests
+                    that modify application data.
 
-                Authentication is not required.
-                No query parameters are needed.
-                """
+                    Authentication is not required.
+                    No query parameters are needed.
+                    """
     )
     @ApiResponse(
             responseCode = "200",
@@ -141,6 +141,9 @@ public class AuthController {
                 .build();
     }
 
-    public record CurrentUser(String username, String role) {}
-    public record CsrfResponse(String headerName, String token) {}
+    public record CurrentUser(String username, String role) {
+    }
+
+    public record CsrfResponse(String headerName, String token) {
+    }
 }

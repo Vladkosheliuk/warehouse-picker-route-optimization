@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import type { Credentials } from "../api/client";
+import {useEffect, useMemo, useState} from "react";
+import type {Credentials} from "../api/client";
 import PickerWorkspace from "./PickerWorkspace";
 import {
     percentImprovement,
@@ -11,7 +11,7 @@ import {
     listMyTasks,
     listTasks,
 } from "../api/pickingTasks";
-import type { PickingTask } from "../api/pickingTasks";
+import type {PickingTask} from "../api/pickingTasks";
 import type {
     RouteComparison,
     RouteResult,
@@ -131,7 +131,7 @@ function AlgorithmSummary({
                 className="rp-algorithm__track"
                 aria-hidden="true"
             >
-                <span style={{ width: `${width}%` }} />
+                <span style={{width: `${width}%`}}/>
             </div>
 
             <div className="rp-algorithm__bottom">
@@ -825,7 +825,7 @@ function ManagerRoutePlannerPage({
                                     />
 
                                 ) : (
-                                    <UnavailableBaseline />
+                                    <UnavailableBaseline/>
                                 )}
                             </div>
 

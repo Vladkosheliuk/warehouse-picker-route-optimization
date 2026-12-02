@@ -912,7 +912,9 @@ paths:
       description: |
         Calculates two routes for an existing picking task.
 
-        OPTIMIZED: a greedy weight-aware routing heuristic.
+        OPTIMIZED: a load-aware routing algorithm that uses
+        dynamic programming for small tasks and heuristic
+        search for larger tasks.
 
         S_SHAPE: a coordinate-based S-shape baseline.
 

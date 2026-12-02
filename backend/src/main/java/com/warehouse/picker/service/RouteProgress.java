@@ -6,10 +6,14 @@ import java.util.Map;
 
 final class RouteProgress {
 
-    private RouteProgress() {}
+    private RouteProgress() {
+    }
 
-    record Item(long productId, int required, int collected) {}
-    record Pick(long productId, int quantity) {}
+    record Item(long productId, int required, int collected) {
+    }
+
+    record Pick(long productId, int quantity) {
+    }
 
     static int nextStop(List<Item> items, List<Pick> picks) {
         Map<Long, Item> byProduct = new HashMap<>();

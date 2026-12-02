@@ -65,7 +65,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .logout(logout -> logout.disable())
-                .httpBasic(basic -> {})
+                .httpBasic(basic -> {
+                })
                 .addFilterAfter(new BrowserTransportFilter(), SecurityContextHolderFilter.class);
         configurePermissions(http);
         return http.build();

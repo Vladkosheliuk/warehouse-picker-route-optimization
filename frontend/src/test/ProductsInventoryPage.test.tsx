@@ -15,8 +15,8 @@ import {
 } from "vitest";
 
 import ProductsInventoryPage from "../pages/ProductsInventoryPage";
-import { getWarehouses } from "../api/warehouses";
-import { getWarehouseMap } from "../api/warehouseMaps";
+import {getWarehouses} from "../api/warehouses";
+import {getWarehouseMap} from "../api/warehouseMaps";
 
 import {
     addInventory,
@@ -25,7 +25,7 @@ import {
     updateInventory,
 } from "../api/inventory";
 
-import type { InventoryItem } from "../types/inventory";
+import type {InventoryItem} from "../types/inventory";
 
 vi.mock("../api/warehouses", () => ({
     getWarehouses: vi.fn(),
@@ -70,7 +70,7 @@ const lamp: InventoryItem = {
 
 async function openPage() {
     render(
-        <ProductsInventoryPage credentials={credentials} />
+        <ProductsInventoryPage credentials={credentials}/>
     );
 
     await screen.findByRole("button", {
@@ -94,26 +94,26 @@ function fillForm() {
     );
 
     fireEvent.change(screen.getByLabelText("SKU"), {
-        target: { value: lamp.sku },
+        target: {value: lamp.sku},
     });
 
     fireEvent.change(screen.getByLabelText("Product name"), {
-        target: { value: lamp.name },
+        target: {value: lamp.name},
     });
 
     fireEvent.change(
         screen.getByLabelText("Weight per unit (kg)"),
         {
-            target: { value: "1.2" },
+            target: {value: "1.2"},
         }
     );
 
     fireEvent.change(screen.getByLabelText("Quantity"), {
-        target: { value: "20" },
+        target: {value: "20"},
     });
 
     fireEvent.change(screen.getByLabelText("Storage location"), {
-        target: { value: "S2" },
+        target: {value: "S2"},
     });
 }
 
@@ -197,7 +197,7 @@ describe("ProductsInventoryPage", () => {
         fireEvent.change(
             screen.getByLabelText("Search inventory"),
             {
-                target: { value: "test-lamp" },
+                target: {value: "test-lamp"},
             }
         );
 
@@ -284,7 +284,7 @@ describe("ProductsInventoryPage", () => {
         vi.mocked(getInventory).mockResolvedValue([lamp]);
 
         fireEvent.change(screen.getByLabelText("Warehouse"), {
-            target: { value: "2" },
+            target: {value: "2"},
         });
 
         expect(
@@ -375,11 +375,11 @@ describe("ProductsInventoryPage", () => {
         const file = new File(
             [csv],
             "products.csv",
-            { type: "text/csv" }
+            {type: "text/csv"}
         );
 
         fireEvent.change(screen.getByLabelText("CSV file"), {
-            target: { files: [file] },
+            target: {files: [file]},
         });
 
         expect(
@@ -445,11 +445,11 @@ describe("ProductsInventoryPage", () => {
         const file = new File(
             [csv],
             "products.csv",
-            { type: "text/csv" }
+            {type: "text/csv"}
         );
 
         fireEvent.change(screen.getByLabelText("CSV file"), {
-            target: { files: [file] },
+            target: {files: [file]},
         });
 
         expect(
@@ -510,31 +510,31 @@ describe("ProductsInventoryPage", () => {
         ).toHaveValue(chair.locationCode);
 
         fireEvent.change(screen.getByLabelText("SKU"), {
-            target: { value: updated.sku },
+            target: {value: updated.sku},
         });
 
         fireEvent.change(
             screen.getByLabelText("Product name"),
             {
-                target: { value: updated.name },
+                target: {value: updated.name},
             }
         );
 
         fireEvent.change(
             screen.getByLabelText("Weight per unit (kg)"),
             {
-                target: { value: "13" },
+                target: {value: "13"},
             }
         );
 
         fireEvent.change(screen.getByLabelText("Quantity"), {
-            target: { value: "42" },
+            target: {value: "42"},
         });
 
         fireEvent.change(
             screen.getByLabelText("Storage location"),
             {
-                target: { value: "S2" },
+                target: {value: "S2"},
             }
         );
 
@@ -598,7 +598,7 @@ describe("ProductsInventoryPage", () => {
         fireEvent.change(
             screen.getByLabelText("Product name"),
             {
-                target: { value: "Changed Chair" },
+                target: {value: "Changed Chair"},
             }
         );
 
@@ -648,7 +648,7 @@ describe("ProductsInventoryPage", () => {
         fireEvent.change(
             screen.getByLabelText("Storage location"),
             {
-                target: { value: "S2" },
+                target: {value: "S2"},
             }
         );
 
@@ -679,7 +679,7 @@ describe("ProductsInventoryPage", () => {
         fireEvent.change(
             screen.getByLabelText("Product name"),
             {
-                target: { value: "Updated Chair" },
+                target: {value: "Updated Chair"},
             }
         );
 

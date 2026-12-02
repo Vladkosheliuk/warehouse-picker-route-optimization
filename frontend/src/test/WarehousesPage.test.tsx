@@ -23,7 +23,7 @@ import {
     deleteWarehouse,
 } from "../api/warehouses";
 
-import type { Warehouse } from "../types/warehouse";
+import type {Warehouse} from "../types/warehouse";
 
 if (typeof HTMLDialogElement.prototype.showModal !== "function") {
     Object.defineProperty(
@@ -85,7 +85,7 @@ const warehouses: Warehouse[] = [
 
 async function renderPage() {
     render(
-        <WarehousesPage credentials={credentials} />
+        <WarehousesPage credentials={credentials}/>
     );
 
     await screen.findByText("Main Warehouse");
@@ -95,7 +95,7 @@ function fillForm(name: string, description = "") {
     fireEvent.change(
         screen.getByLabelText(/warehouse name/i),
         {
-            target: { value: name },
+            target: {value: name},
         }
     );
 
@@ -104,7 +104,7 @@ function fillForm(name: string, description = "") {
             exact: true,
         }),
         {
-            target: { value: description },
+            target: {value: description},
         }
     );
 }
@@ -148,7 +148,7 @@ describe("WarehousesPage", () => {
     });
 
     it("requires authentication", () => {
-        render(<WarehousesPage credentials={null} />);
+        render(<WarehousesPage credentials={null}/>);
 
         expect(
             screen.getByText("Authentication required")
@@ -308,7 +308,7 @@ describe("WarehousesPage", () => {
         fireEvent.click(
             getWarehouseRow("Main Warehouse").getByRole(
                 "button",
-                { name: "Edit" }
+                {name: "Edit"}
             )
         );
 
@@ -359,7 +359,7 @@ describe("WarehousesPage", () => {
         fireEvent.click(
             getWarehouseRow("Main Warehouse").getByRole(
                 "button",
-                { name: "Edit" }
+                {name: "Edit"}
             )
         );
 
@@ -388,7 +388,7 @@ describe("WarehousesPage", () => {
         fireEvent.click(
             getWarehouseRow("Main Warehouse").getByRole(
                 "button",
-                { name: "Delete" }
+                {name: "Delete"}
             )
         );
 
@@ -423,7 +423,7 @@ describe("WarehousesPage", () => {
         fireEvent.click(
             getWarehouseRow("Main Warehouse").getByRole(
                 "button",
-                { name: "Delete" }
+                {name: "Delete"}
             )
         );
 
@@ -452,7 +452,7 @@ describe("WarehousesPage", () => {
         fireEvent.click(
             getWarehouseRow("Main Warehouse").getByRole(
                 "button",
-                { name: "Delete" }
+                {name: "Delete"}
             )
         );
 
@@ -482,13 +482,13 @@ describe("WarehousesPage", () => {
         fireEvent.click(
             getWarehouseRow("Main Warehouse").getByRole(
                 "button",
-                { name: "Delete" }
+                {name: "Delete"}
             )
         );
 
         const dialog = screen.getByRole("dialog");
         expect(dialog).toBeInTheDocument();
-        expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+        expect(within(dialog).getByRole("button", {name: "Cancel"})).toHaveFocus();
         expect(mockedDeleteWarehouse).not.toHaveBeenCalled();
     });
 
@@ -498,7 +498,7 @@ describe("WarehousesPage", () => {
         fireEvent.click(
             getWarehouseRow("Main Warehouse").getByRole(
                 "button",
-                { name: "Delete" }
+                {name: "Delete"}
             )
         );
 
@@ -523,7 +523,7 @@ describe("WarehousesPage", () => {
             fireEvent.change(
                 screen.getByLabelText("Search warehouses"),
                 {
-                    target: { value: search },
+                    target: {value: search},
                 }
             );
 
@@ -547,7 +547,7 @@ describe("WarehousesPage", () => {
         fireEvent.change(
             screen.getByLabelText("Search warehouses"),
             {
-                target: { value: "Unknown Warehouse" },
+                target: {value: "Unknown Warehouse"},
             }
         );
 
@@ -562,7 +562,7 @@ describe("WarehousesPage", () => {
         fireEvent.change(
             screen.getByLabelText("Sort by"),
             {
-                target: { value: "name-asc" },
+                target: {value: "name-asc"},
             }
         );
 
@@ -574,7 +574,7 @@ describe("WarehousesPage", () => {
         fireEvent.change(
             screen.getByLabelText("Sort by"),
             {
-                target: { value: "name-desc" },
+                target: {value: "name-desc"},
             }
         );
 
@@ -588,7 +588,7 @@ describe("WarehousesPage", () => {
         mockedGetWarehouses.mockResolvedValueOnce([]);
 
         render(
-            <WarehousesPage credentials={credentials} />
+            <WarehousesPage credentials={credentials}/>
         );
 
         expect(
@@ -604,7 +604,7 @@ describe("WarehousesPage", () => {
         );
 
         render(
-            <WarehousesPage credentials={credentials} />
+            <WarehousesPage credentials={credentials}/>
         );
 
         expect(
@@ -657,7 +657,8 @@ describe("WarehousesPage", () => {
 
     it("disables form submission while saving", async () => {
         mockedCreateWarehouse.mockReturnValueOnce(
-            new Promise(() => {})
+            new Promise(() => {
+            })
         );
 
         await renderPage();

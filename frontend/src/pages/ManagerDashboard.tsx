@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import {useEffect, useState} from "react";
 
-import { getWarehouses } from "../api/warehouses";
-import { getUsers } from "../api/users";
-import { listTasks } from "../api/pickingTasks";
-import type { Credentials } from "../api/client";
+import {getWarehouses} from "../api/warehouses";
+import {getUsers} from "../api/users";
+import {listTasks} from "../api/pickingTasks";
+import type {Credentials} from "../api/client";
 
 interface Props {
     username: string;

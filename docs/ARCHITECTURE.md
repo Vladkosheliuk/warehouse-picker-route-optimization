@@ -63,46 +63,25 @@ and database access, allowing them to be tested independently.
 
 ## 4. Design Principles
 
-The application applies object-oriented design and
-layered architecture principles.
+The application follows a layered architecture with clearly separated responsibilities.
 
-### Single Responsibility
+### Separation of Concerns
 
-Controllers handle API communication, services implement
-business rules, repositories manage persistence and
-algorithm classes calculate routes.
+Controllers handle HTTP requests, services implement business rules, repositories manage database access, and algorithm classes perform route calculations.
 
-### Open/Closed Principle
+### Dependency Injection
 
-Routing algorithms are separated into dedicated classes.
-Additional routing strategies can be introduced without
-changing the warehouse database model.
+Dependencies are supplied through constructors using Spring's dependency injection mechanism. This reduces coupling between components and allows dependencies to be replaced with mocks during testing.
 
-### Liskov Substitution
+### Encapsulation
 
-Spring Data repository interfaces can be used through
-their framework-provided implementations.
+Business rules are implemented within service classes. Request and response DTOs separate the external API contract from internal persistence entities.
 
-Services depend on repository contracts rather than
-their internal implementation details.
+### Modularity and Testability
 
-### Interface Segregation
+Routing algorithms are separated from HTTP communication and database access. This allows route calculations to be tested independently of controllers and persistence components.
 
-Repository interfaces are organized around domain entities.
-Request and response DTOs expose information required
-by individual API operations.
-
-### Dependency Inversion
-
-Application dependencies are supplied through constructor
-injection.
-
-Services depend on repository interfaces, which also
-allows dependencies to be replaced with mocks during testing.
-
-These principles guide the implementation. They do not
-imply that every application component is fully extensible
-without further changes.
+The separation of authentication, inventory management, task execution and route calculation simplifies maintenance and further development.
 
 ## 5. Frontend Architecture
 
@@ -121,44 +100,52 @@ Detailed frontend architecture is described in
 
 ### Warehouse Graph
 
-A warehouse is represented as a weighted graph.
-
-Nodes represent entrances, exits, storage locations
-and intersections.
-
-Edges represent warehouse paths with positive distances.
-
-Connections may be directed or bidirectional.
+A warehouse is represented as a weighted graph. Nodes represent entrances, exits, storage locations and intersections. Edges represent walking paths with positive distances and may be directed or bidirectional.
 
 ### Shortest Path Calculation
 
-The ShortestPathFinder component uses Dijkstra's algorithm
-to determine the shortest valid path between graph nodes.
+`ShortestPathFinder` uses Dijkstra's algorithm to calculate the shortest valid path between warehouse nodes.
 
 ### Routing Strategies
 
-The application implements two routing strategies:
-
-| Strategy | Description |
+| Component | Responsibility |
 |---|---|
-| Weight-aware optimization | Selects collection locations using travel distance, product weight and available inventory |
-| S-shape | Alternates traversal direction between warehouse aisles |
+| `RouteOptimizer` | Calculates a picking sequence considering distance and accumulated carried weight |
+| `InventoryRouteOptimizer` | Evaluates alternative storage locations when products are available at multiple positions |
+| `SShapeRoutePlanner` | Generates the S-shape baseline route |
+| `RouteRecommendation` | Selects the recommended route based on distance and load-distance |
 
-The strategies are evaluated using walking distance
-and accumulated load-distance.
+### Load-Aware Optimization
 
-Load-distance represents the sum of each traveled
-segment multiplied by the weight carried during
-that segment.
+The optimizer uses dynamic programming for tasks with up to 16 distinct picking locations. Larger tasks use heuristic search with multiple initial solutions and local search improvements.
 
-A recommendation is selected from the available
-route results.
+The objective function combines total walking distance and normalized load-distance:
 
-The recommended route can use either OPTIMIZED
-or S_SHAPE as its algorithm.
+`C = D + 0.1 × (L / W)`
 
-The heuristic does not guarantee a globally
-optimal solution.
+Where:
+
+- `C` is the weighted route cost.
+- `D` is the total walking distance in metres.
+- `L` is the accumulated load-distance in kg·m.
+- `W` is the total weight of the products in the order in kg.
+- `0.1` is the load-weighting coefficient.
+
+Load-distance is calculated by multiplying the distance of each route segment by the total product weight carried during that segment. The calculation includes the final segment from the last picking location to the warehouse exit.
+
+Normalizing load-distance by the total order weight keeps the weighting coefficient comparable across orders with different total weights.
+
+Products stored at the same location are grouped to avoid unnecessary movement between collection stops.
+
+### Route Comparison and Recommendation
+
+The S-shape strategy serves as the baseline for evaluating route quality.
+
+The optimized route is recommended when neither walking distance nor load-distance exceeds the corresponding baseline value. Otherwise, the S-shape route is selected.
+
+If the S-shape baseline cannot produce a feasible route, a valid optimized route can still be recommended without reporting unavailable comparison metrics.
+
+The optimization approach does not guarantee a globally optimal solution for all task sizes and inventory configurations.
 
 ## 7. Picking Task Lifecycle
 

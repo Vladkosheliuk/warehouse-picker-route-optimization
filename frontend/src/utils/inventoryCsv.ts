@@ -1,9 +1,8 @@
-import type { InventoryInput, InventoryItem } from "../types/inventory";
+import type {InventoryInput, InventoryItem} from "../types/inventory";
 
 export const CSV_HEADER = "sku,name,weight_kg,quantity,location_code";
 export const MAX_IMPORT_ROWS = 200;
 
-// Supports quoted fields, escaped quotes, UTF-8 BOM and CRLF.
 function records(text: string): string[][] {
     const source = text.replace(/^\uFEFF/, "");
     const result: string[][] = [];
@@ -11,16 +10,19 @@ function records(text: string): string[][] {
     let field = "";
     let quoted = false;
     let closedQuote = false;
+
     function pushField() {
         row.push(field.trim());
         field = "";
         closedQuote = false;
     }
+
     function pushRow() {
         pushField();
         if (row.some(value => value !== "") || row.length > 1) result.push(row);
         row = [];
     }
+
     for (let i = 0; i < source.length; i++) {
         const char = source[i];
         if (quoted) {
@@ -56,16 +58,16 @@ export function previewInventoryCsv(text: string, items: InventoryItem[], locati
     try {
         parsed = records(text);
     } catch (error) {
-        return { rows, errors: [error instanceof Error ? error.message : "Invalid CSV."] };
+        return {rows, errors: [error instanceof Error ? error.message : "Invalid CSV."]};
     }
     if (parsed[0]?.join(",") !== CSV_HEADER) {
-        return { rows, errors: ["Expected header: " + CSV_HEADER] };
+        return {rows, errors: ["Expected header: " + CSV_HEADER]};
     }
     if (parsed.length < 2 || parsed.length - 1 > MAX_IMPORT_ROWS) {
-        return { rows, errors: [`Import between 1 and ${MAX_IMPORT_ROWS} data rows.`] };
+        return {rows, errors: [`Import between 1 and ${MAX_IMPORT_ROWS} data rows.`]};
     }
     const positions = new Set(items.map(item => JSON.stringify([item.sku, item.locationCode])));
-    const metadata = new Map(items.map(item => [item.sku, { name: item.name, weightKg: item.weightKg }]));
+    const metadata = new Map(items.map(item => [item.sku, {name: item.name, weightKg: item.weightKg}]));
     const totals = new Map<string, number>();
     for (const item of items) totals.set(item.sku, (totals.get(item.sku) ?? 0) + item.quantity);
     const storageCodes = new Set(locations);
@@ -106,11 +108,11 @@ export function previewInventoryCsv(text: string, items: InventoryItem[], locati
             return;
         }
         positions.add(key);
-        metadata.set(sku, { name, weightKg });
+        metadata.set(sku, {name, weightKg});
         totals.set(sku, total);
-        rows.push({ sku, name, weightKg, quantity, locationCode });
+        rows.push({sku, name, weightKg, quantity, locationCode});
     });
-    return { rows, errors };
+    return {rows, errors};
 }
 
 export function inventoryCsvTemplate(location: string) {

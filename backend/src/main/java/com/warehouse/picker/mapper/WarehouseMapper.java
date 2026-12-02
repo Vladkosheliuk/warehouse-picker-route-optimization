@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class WarehouseMapper {
 
-    public WarehouseDTO toDTO(Warehouse warehouse){
+    public WarehouseDTO toDTO(Warehouse warehouse) {
         if (warehouse == null) {
             return null;
         }
@@ -18,8 +18,9 @@ public class WarehouseMapper {
                 warehouse.getDescription()
         );
     }
-    public Warehouse toEntity(WarehouseDTO dto){
-        if (dto == null){
+
+    public Warehouse toEntity(WarehouseDTO dto) {
+        if (dto == null) {
             return null;
         }
 

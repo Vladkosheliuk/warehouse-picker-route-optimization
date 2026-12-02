@@ -1,8 +1,8 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
-import { signIn } from "../api/auth";
-import type { CurrentUser } from "../api/auth";
-import type { Credentials } from "../api/client";
+import {useState} from "react";
+import type {FormEvent} from "react";
+import {signIn} from "../api/auth";
+import type {CurrentUser} from "../api/auth";
+import type {Credentials} from "../api/client";
 import "./LoginPage.css";
 
 interface LoginPageProps {
@@ -12,7 +12,7 @@ interface LoginPageProps {
     ) => void;
 }
 
-export default function LoginPage({ onAuthenticated }: LoginPageProps) {
+export default function LoginPage({onAuthenticated}: LoginPageProps) {
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
@@ -76,7 +76,7 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
         }
     }
 
-        return (
+    return (
         <main className="login-page">
             <div className="login-container">
                 <section className="login-intro">
@@ -92,7 +92,7 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
 
                         <h1>
                             Optimize every route.
-                            <br />
+                            <br/>
                             Simplify every pick.
                         </h1>
 

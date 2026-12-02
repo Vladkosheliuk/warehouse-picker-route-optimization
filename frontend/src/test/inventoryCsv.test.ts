@@ -1,8 +1,17 @@
-import { describe, expect, it } from "vitest";
-import { CSV_HEADER, inventoryCsvTemplate, previewInventoryCsv } from "../utils/inventoryCsv";
-import type { InventoryItem } from "../types/inventory";
+import {describe, expect, it} from "vitest";
+import {CSV_HEADER, inventoryCsvTemplate, previewInventoryCsv} from "../utils/inventoryCsv";
+import type {InventoryItem} from "../types/inventory";
 
-const chair: InventoryItem = { locationId: 1, productId: 1, sku: "CHAIR", name: "Chair", weightKg: 2.5, nodeId: 1, locationCode: "S1", quantity: 10 };
+const chair: InventoryItem = {
+    locationId: 1,
+    productId: 1,
+    sku: "CHAIR",
+    name: "Chair",
+    weightKg: 2.5,
+    nodeId: 1,
+    locationCode: "S1",
+    quantity: 10
+};
 const parse = (text: string) => previewInventoryCsv(text, [chair], ["S1", "S2"]);
 const csv = (...rows: string[]) => [CSV_HEADER, ...rows].join("\r\n");
 
@@ -10,7 +19,13 @@ describe("inventory CSV", () => {
     it("supports BOM, quoted commas, escaped quotes and CRLF", () => {
         const result = parse("\uFEFF" + csv('LAMP,"Lamp, size ""L""",1.5,20,S2'));
         expect(result.errors).toEqual([]);
-        expect(result.rows[0]).toEqual({ sku: "LAMP", name: 'Lamp, size "L"', weightKg: 1.5, quantity: 20, locationCode: "S2" });
+        expect(result.rows[0]).toEqual({
+            sku: "LAMP",
+            name: 'Lamp, size "L"',
+            weightKg: 1.5,
+            quantity: 20,
+            locationCode: "S2"
+        });
     });
     it("allows the same SKU at another location", () => {
         expect(parse(csv("CHAIR,Chair,2.5,5,S2")).errors).toEqual([]);

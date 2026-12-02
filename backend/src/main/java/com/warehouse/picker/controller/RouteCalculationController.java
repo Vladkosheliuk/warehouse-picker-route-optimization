@@ -44,7 +44,9 @@ public class RouteCalculationController {
             description = """
                     Calculates two routes for an existing picking task.
 
-                    OPTIMIZED: a greedy weight-aware routing heuristic.
+                    OPTIMIZED: a load-aware routing algorithm that uses
+                    dynamic programming for small tasks and heuristic
+                    search for larger tasks.
 
                     S_SHAPE: a coordinate-based S-shape baseline.
 
@@ -98,14 +100,14 @@ public class RouteCalculationController {
                             examples = @ExampleObject(
                                     name = "Task not found",
                                     value = """
-                                        {
-                                          "timestamp": "2026-11-23T00:00:00+02:00",
-                                          "status": 404,
-                                          "error": "Not Found",
-                                          "message": "Picking task not found: 999999999",
-                                          "path": "/api/routes/calculate/999999999"
-                                        }
-                                        """
+                                            {
+                                              "timestamp": "2026-11-23T00:00:00+02:00",
+                                              "status": 404,
+                                              "error": "Not Found",
+                                              "message": "Picking task not found: 999999999",
+                                              "path": "/api/routes/calculate/999999999"
+                                            }
+                                            """
                             )
                     )
             ),
