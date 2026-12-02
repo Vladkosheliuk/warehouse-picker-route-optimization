@@ -1,70 +1,27 @@
 # Database Setup
 
-**Project:** Warehouse Picker Route Optimization Platform  
-**Database:** PostgreSQL 17  
-**Database hosting:** Supabase
-**Application hosting:** AWS EC2 (Ubuntu)
-**Production application:** https://56.228.138.90/
-**Migration tool:** Flyway  
-**Backend:** Java 21, Spring Boot
+## 1. Overview
 
-## 1. Prerequisites
+The application uses PostgreSQL as its relational database.
 
-The following tools are required:
+The development and deployed application use PostgreSQL hosted on Supabase.
 
-- Java 21
-- Git
-- IntelliJ IDEA or another Java IDE
-- PostgreSQL database or Supabase project
-- Docker Desktop (optional, for local database deployment)
+A local PostgreSQL database can also be started using Docker Compose.
 
-The application uses PostgreSQL 17 as its relational
-database management system.
+Flyway manages the database structure through versioned SQL migrations.
 
-The development database is hosted on Supabase.
-A local PostgreSQL instance can also be configured
-using Docker Compose.
+## 2. Prerequisites
 
-Database schema versioning and migrations are managed
-using Flyway.
+- Java 21.
+- PostgreSQL database or Supabase project.
+- Docker for local database deployment and integration testing.
+- PostgreSQL administration tool or SQL Editor.
 
-## 2. Clone the Repository
+## 3. Supabase Configuration
 
-```bash
-git clone https://github.com/Vladkosheliuk/warehouse-picker-route-optimization.git
-cd warehouse-picker-route-optimization
-```
+Open the Supabase project dashboard and select the Connect section.
 
-## 3. Database Configuration
-
-### 3.1 Supabase Database
-
-The development database is hosted on Supabase.
-
-To configure a connection:
-
-1. Open the Supabase dashboard.
-2. Select the project.
-3. Open the Connect section.
-4. Select Session Pooler.
-5. Copy the database connection parameters.
-
-Configure the following environment variables in the IntelliJ IDEA Run/Debug Configuration:
-
-| Variable | Description |
-|---|---|
-| `DB_URL` | PostgreSQL JDBC connection URL |
-| `DB_USERNAME` | Application database username |
-| `DB_PASSWORD` | Application database password |
-| `FLYWAY_USERNAME` | Database account with schema migration permissions |
-| `FLYWAY_PASSWORD` | Password for the migration account |
-| `INITIAL_MANAGER_USERNAME` | Optional initial manager login |
-| `INITIAL_MANAGER_PASSWORD` | Optional initial manager password, minimum 12 characters |
-| `INITIAL_MANAGER_FULL_NAME` | Optional initial manager display name |
-
-These variables can be configured through IntelliJ IDEA
-Run/Debug Configurations or through the environment of
-the Java process.
+Use the Session Pooler connection settings when configuring the backend.
 
 Example JDBC URL:
 
@@ -72,21 +29,43 @@ Example JDBC URL:
 jdbc:postgresql://<pooler-host>:5432/postgres?sslmode=require
 ```
 
-The application uses a dedicated database account named `warehouse_app`. For the Supabase session pooler, the username includes the project reference:
+The database hostname and project reference must be replaced with the values provided by Supabase.
+
+### Backend Configuration
+
+Configure the following environment variables in the IntelliJ IDEA Run/Debug Configuration or the environment of the Java process.
+
+| Variable | Description |
+|---|---|
+| DB_URL | PostgreSQL JDBC connection URL |
+| DB_USERNAME | Application database username |
+| DB_PASSWORD | Application database password |
+| FLYWAY_USERNAME | Database migration username |
+| FLYWAY_PASSWORD | Database migration password |
+
+The restricted application database account is named warehouse_app.
+
+When using the Supabase session pooler, its username includes the project reference.
 
 ```text
 warehouse_app.<project-reference>
 ```
 
-Database credentials must be configured locally and must not be committed to the repository.
+Database credentials must not be committed to the repository.
 
-### 3.2 Local Database with Docker
+## 4. Local PostgreSQL with Docker
 
-A local PostgreSQL instance can be created using the provided `compose.yaml` file.
+The repository includes a Docker Compose configuration for local PostgreSQL deployment.
 
-Copy `.env.example` to `.env` and configure the database credentials:
+From the repository root, copy the example environment file:
 
-```env
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure the values in .env:
+
+```dotenv
 POSTGRES_DB=warehouse_picker
 POSTGRES_USER=warehouse_owner
 POSTGRES_PASSWORD=replace_with_your_local_password
@@ -94,52 +73,97 @@ POSTGRES_PASSWORD=replace_with_your_local_password
 
 Start PostgreSQL:
 
-```bash
+```powershell
 docker compose up -d
 ```
 
-Verify that the database container is running:
+Check the container status:
 
-```bash
+```powershell
 docker compose ps
 ```
 
-Local connection parameters:
+Default connection settings:
 
 | Parameter | Value |
 |---|---|
 | Host | localhost |
 | Port | 5432 |
 | Database | warehouse_picker |
-| Administrator | warehouse_owner |
+| Initial database owner | warehouse_owner |
 
-The database administrator is used for initial schema creation and security configuration. A restricted application account must be used for normal backend operations.
-
-## 4. Database Migrations
-
-The database schema is managed using Flyway.
-
-Migration files are located in:
+Example local JDBC URL:
 
 ```text
-backend/src/main/resources/db/migration/
+jdbc:postgresql://localhost:5432/warehouse_picker
 ```
 
-| Version | Migration | Description |
-|---|---|---|
-| V1 | V1__create_warehouse_structure.sql | Creates warehouses, nodes, and edges |
-| V2 | V2__create_products.sql | Creates products and product locations |
-| V3 | V3__create_users.sql | Creates application users |
-| V4 | V4__create_picking_tasks.sql | Creates picking tasks and task items |
-| V5 | V5__create_routes.sql | Creates picking routes and route stops |
+The database owner is used for initial schema creation and security configuration.
 
-For initial deployment, Flyway must be executed using a database administrator or migration account with permission to create and modify database objects.
+Normal application operations should use the restricted database account.
 
-Flyway applies migrations in version order and records their execution in `flyway_schema_history`.
+### Configure the Backend Connection
 
-The restricted application account does not have permission to modify the database schema or migration history. Therefore, schema migrations must be executed separately from normal application operations or configured with separate migration credentials.
+Docker Compose uses the root .env file to configure
+the PostgreSQL container.
 
-Verify migration execution:
+These variables are not automatically transferred
+to the Spring Boot application.
+
+For the initial local setup, configure the following
+variables in the PowerShell terminal:
+
+```powershell
+$db = Get-Credential -UserName "warehouse_owner" -Message "Local database credentials"
+
+$env:DB_URL = "jdbc:postgresql://localhost:5432/warehouse_picker"
+$env:DB_USERNAME = $db.UserName
+$env:DB_PASSWORD = $db.GetNetworkCredential().Password
+$env:FLYWAY_USERNAME = $env:DB_USERNAME
+$env:FLYWAY_PASSWORD = $env:DB_PASSWORD
+```
+
+Use the same database password as in the local .env file.
+
+These settings apply only to the current terminal session.
+
+For the first application startup, the database owner
+can be used to initialize the schema.
+
+After configuring database roles and permissions,
+use the restricted warehouse_app account for normal
+application operations.
+
+The backend can also be configured through the
+IntelliJ IDEA Run/Debug Configuration.
+
+For local PostgreSQL installations, administrative
+role references in the security scripts must match
+the actual database owner.
+
+## 5. Flyway Migrations
+
+Flyway creates and validates the database schema during backend startup.
+
+The migration files are located in:
+
+[backend/src/main/resources/db/migration/](../../backend/src/main/resources/db/migration/)
+
+| Version | Database Objects |
+|---|---|
+| V1 | Warehouses, nodes and edges |
+| V2 | Products and product locations |
+| V3 | Application users |
+| V4 | Picking tasks and task items |
+| V5 | Picking routes and route stops |
+
+Flyway requires credentials with sufficient permissions to manage database objects.
+
+Hibernate validates the existing database schema instead of automatically creating or updating tables.
+
+### Verify Applied Migrations
+
+Execute the following query:
 
 ```sql
 SELECT version, description, success
@@ -147,341 +171,143 @@ FROM public.flyway_schema_history
 ORDER BY installed_rank;
 ```
 
-All five migrations must have `success = true`.
+The five application migrations should be present with success set to true.
 
-## 5. Database Security and Roles
+Previously applied migration files should not be modified.
 
-The database uses role-based access control to separate administrative operations from normal application access.
+## 6. Database Roles and Permissions
 
-| Role | Purpose |
+The database separates administrative access from normal application access.
+
+| Role | Responsibility |
 |---|---|
-| `postgres` | Supabase database administration and schema migrations |
-| `app_read` | Read-only access to application data |
-| `app_write` | Read and write access to application data |
-| `warehouse_app` | Dedicated backend login account with `app_write` membership |
+| postgres or database owner | Schema administration |
+| app_read | Restricted read-only access |
+| app_write | Application data modification |
+| warehouse_app | Dedicated backend login |
 
-The database security scripts are located in:
+Security scripts are available in:
 
-```text
-database/security/
-```
+[database/security/](../../database/security/)
 
-Execute the scripts using the database administrator after applying the schema migrations.
+### Initial Database Configuration
+
+For a new database:
+
+1. Configure the database owner credentials.
+2. Start the backend to apply Flyway migrations.
+3. Stop the backend after schema initialization.
+4. Execute the role and permission configuration scripts.
+5. Assign a secure password to warehouse_app.
+6. Verify database permissions.
+7. Configure the backend to use the restricted application account and separate Flyway credentials.
+8. Start the backend again.
+
+Execute the security scripts using an account with sufficient administrative privileges.
 
 | Script | Purpose |
 |---|---|
-| `01_create_roles.sql` | Creates database access roles |
-| `02_grant_permissions.sql` | Assigns table, schema, and sequence permissions |
-| `04_create_application_user.sql` | Creates the dedicated backend login account |
-| `03_verify_permissions.sql` | Verifies database role permissions |
+| [01_create_roles.sql](../../database/security/01_create_roles.sql) | Create database access roles |
+| [02_grant_permissions.sql](../../database/security/02_grant_permissions.sql) | Configure access permissions |
+| [04_create_application_user.sql](../../database/security/04_create_application_user.sql) | Create the application login |
+| [03_verify_permissions.sql](../../database/security/03_verify_permissions.sql) | Verify access restrictions |
 
-The application account password must be configured separately using a secure, locally supplied value.
+Assign the application account password securely through PostgreSQL administration tools.
 
-### Local Database Initialization
-
-For a new local PostgreSQL database, the setup sequence is:
-
-1. Start PostgreSQL using Docker Compose.
-2. Configure the database owner credentials for Flyway.
-3. Start the backend to apply Flyway migrations V1-V5.
-4. Stop the backend after the schema is initialized.
-5. Execute `01_create_roles.sql` using the database owner.
-6. Execute `02_grant_permissions.sql`.
-7. Execute `04_create_application_user.sql`.
-8. Set a password for the `warehouse_app` database account.
-9. Execute `03_verify_permissions.sql` to inspect access rights.
-10. Configure the application to connect as `warehouse_app`
-    while retaining the database owner as the Flyway user.
-
-The SQL security scripts must be executed using a
-PostgreSQL account with sufficient administrative privileges.
-
-The `04_create_application_user.sql` script creates the
-database login role but deliberately does not embed a
-password in source control.
-
-The password should be assigned securely using an
-interactive PostgreSQL administration tool, such as
-the psql `\password warehouse_app` command.
-
-The restricted application account is used for normal
-application queries. Flyway uses an account with
-the permissions required to manage schema migrations.
-
-On an existing database, do not repeat role creation
-or import demonstration data without checking the
-current state first.
-
-### Access Restrictions
-
-- `app_read` can read application data but cannot insert, update, or delete records.
-- `app_read` cannot access the `password_hash` column in the `users` table.
-- `app_write` can select, insert, update, and delete application records.
-- Neither application role can create tables in the `public` schema.
-- Application roles cannot modify Flyway migration history.
-- `warehouse_app` is not a superuser and cannot create databases or roles.
-- Application user passwords are stored as password hashes rather than plaintext passwords.
-
-Database permissions must be reviewed whenever new tables or other database objects are introduced.
-
-## 6. Test Data
-
-The test data script is located in:
+When using psql:
 
 ```text
-database/seed/01_seed_test_data.sql
+\password warehouse_app
 ```
 
-Execute the script after the database schema has been created.
+Do not include real database passwords in SQL scripts or repository files.
 
-The script populates all ten application tables with demonstration data.
+Existing configured databases do not require repeated role creation.
 
-| Table | Records |
-|---|---:|
-| warehouses | 1 |
-| warehouse_nodes | 12 |
-| warehouse_edges | 17 |
-| products | 6 |
-| product_locations | 6 |
-| users | 3 |
-| picking_tasks | 3 |
-| picking_task_items | 8 |
-| picking_routes | 2 |
-| route_stops | 22 |
-| **Total** | **80** |
+## 7. Initial Application Manager
 
-The demonstration dataset includes:
+The application does not provide public account registration.
 
-- A warehouse navigation graph with entrances, exits, intersections, and storage locations.
-- Products with different weights and stock quantities.
-- Manager and picker accounts.
-- Picking tasks with different statuses.
-- Two example routes for comparing distance and accumulated load-distance cost.
+An initial manager can be created during application startup using the following configuration:
 
-The example routes are predefined demonstration data and do not represent measured results from the final Java optimization algorithm.
+| Variable | Purpose |
+|---|---|
+| INITIAL_MANAGER_USERNAME | Initial manager login |
+| INITIAL_MANAGER_PASSWORD | Initial manager password |
+| INITIAL_MANAGER_FULL_NAME | Initial manager display name |
 
-The seed script should be executed on an empty application dataset. It should not be executed repeatedly against an already populated database.
+All three values must be supplied to enable initial manager creation.
 
-### Initial Manager and Demo Accounts
+The initial manager is created only when no manager account already exists.
 
-The system is intended for internal warehouse operations
-and does not provide public user self-registration.
+Existing user passwords are not automatically replaced during startup.
 
-The initial manager can be created automatically during
-the first application startup.
+Additional user accounts can be created through the manager workspace.
 
-To enable this behavior, configure:
+## 8. Demonstration Data
 
-- `INITIAL_MANAGER_USERNAME`
-- `INITIAL_MANAGER_PASSWORD`
-- `INITIAL_MANAGER_FULL_NAME`
+A demonstration dataset is available in:
 
-All three variables must be provided. The initial manager
-is created only if no MANAGER account exists in the database.
+[01_seed_test_data.sql](../../database/seed/01_seed_test_data.sql)
 
-The manager account uses BCrypt password hashing.
+The dataset contains 80 records across the application tables.
 
-After authentication, the manager can create additional
-MANAGER and PICKER accounts through the application.
+It includes a warehouse graph, products, inventory positions, user accounts, picking tasks and example picking routes.
 
-The demonstration seed script also creates sample accounts,
-including a manager.
+The example routes are predefined demonstration records rather than measured results from the final routing algorithm.
 
-If the demonstration data is imported first, the initial
-manager bootstrap is skipped because a manager already exists.
+Import the dataset only into a suitable empty test database.
 
-To initialize a manager with custom credentials, start the
-application with the required environment variables before
-importing the demonstration dataset.
+The seed dataset includes application user accounts.
 
-Sample account password hashes in the seed dataset are
-not replaced automatically by the initial-manager variables.
+If the seed creates a manager first, automatic initial manager creation is skipped.
 
-### Production Database Configuration
+Choose either initial manager configuration or the appropriate demonstration account setup according to the test environment.
 
-The application deployed on AWS EC2 connects to the
-PostgreSQL database hosted on Supabase.
+## 9. Database Verification
 
-Database connection settings are supplied through
-environment variables:
+### SQL Verification
 
-- `DB_URL`
-- `DB_USERNAME`
-- `DB_PASSWORD`
-- `FLYWAY_USERNAME`
-- `FLYWAY_PASSWORD`
+The following scripts are available for database testing:
 
-On the production server, these variables are stored in:
+| Script | Purpose |
+|---|---|
+| [Constraint Tests](../../database/tests/01_test_constraints.sql) | Validate database constraints |
+| [Transaction Tests](../../database/tests/02_test_transactions.sql) | Verify transaction rollback |
+| [Permission Tests](../../database/security/03_verify_permissions.sql) | Verify database access restrictions |
 
-`/etc/warehouse-picker.env`
+Run these scripts against a dedicated development or test database.
 
-The configuration file is protected with restricted
-file permissions (600) and is loaded by the systemd service.
+### Application Verification
 
-Database credentials are not included in the application
-source code or the executable JAR.
+Start the backend using the instructions in:
 
-Flyway manages database migrations during application startup.
-
-## 7. Database Testing
-
-Database tests are located in:
-
-```text
-database/tests/
-```
-
-### 7.1 Constraint Testing
-
-Execute:
-
-```text
-01_test_constraints.sql
-```
-
-The script verifies that the database rejects invalid records.
-
-| Test | Expected result | Verified result |
-|---|---|---|
-| Negative product weight | Rejected by CHECK | Passed |
-| Duplicate product SKU | Rejected by UNIQUE | Passed |
-| NULL product name | Rejected by NOT NULL | Passed |
-| Invalid product reference | Rejected by FOREIGN KEY | Passed |
-| Negative stock quantity | Rejected by CHECK | Passed |
-
-### 7.2 Transaction Testing
-
-Execute:
-
-```text
-02_test_transactions.sql
-```
-
-The transaction test creates a picking task, inserts a valid task item, and attempts to insert an invalid item.
-
-The invalid operation causes the transaction block to roll back.
-
-The test verifies that neither the picking task nor its valid item remains in the database after the failure.
-
-**Verified result:** Passed. The picking task and its items were rolled back successfully.
-
-### 7.3 Permission Testing
-
-Execute:
-
-```text
-database/security/03_verify_permissions.sql
-```
-
-The permission tests verify:
-
-- Database role attributes.
-- Read-only permissions.
-- Application write permissions.
-- Password hash protection.
-- Schema creation restrictions.
-- Flyway migration history protection.
-
-All six permission checks were successfully verified against the Supabase development database.
-
-## 8. Running the Application
-
-The application supports both backend development mode
-and a unified fullstack build.
-
-### Backend Development Mode
-
-Configure the required database environment variables
-and run `BackendApplication` through IntelliJ IDEA.
-
-Alternatively, from the repository root on Windows:
-
-```powershell
-cd backend
-.\mvnw.cmd spring-boot:run
-```
-
-The REST API is available at:
-
-http://localhost:8080/api/
-
-### Unified Fullstack Build
-
-The fullstack Maven profile builds the React frontend
-and Spring Boot backend into a single executable JAR.
-
-From the repository root:
-
-```powershell
-cd backend
-.\mvnw.cmd -Pfullstack clean verify
-```
-
-The build automatically installs the required Node.js
-version, installs frontend dependencies, builds React,
-runs backend tests, checks JaCoCo coverage, and packages
-the complete application.
-
-Docker Desktop is required for Testcontainers-based
-integration tests during the verification phase.
-
-After a successful build, execute:
-
-```powershell
-java -jar target\backend-0.0.1-SNAPSHOT.jar
-```
-
-The database environment variables must be available
-to the Java process before startup.
-
-Open:
-
-http://localhost:8080/
-
-The React frontend and Spring Boot API are served by
-the same application on port 8080.
-
-No separate Vite development server is required.
-
-### Verification
+[Getting Started](../api/GETTING_STARTED.md)
 
 Check application health:
 
 ```powershell
-curl.exe -i http://localhost:8080/actuator/health
+Invoke-RestMethod -Uri "http://localhost:8080/actuator/health"
 ```
 
-A healthy application returns HTTP 200.
+The expected application health status is UP.
 
-Use the configured manager credentials to authenticate
-through the React login interface.
+Automated integration tests use a separate PostgreSQL test environment through Testcontainers.
 
-Database connection settings and initial manager credentials
-are supplied through environment variables and are not
-embedded in the executable JAR.
+## 10. Production Configuration
 
-The application was previously verified against a
-Supabase PostgreSQL database using a restricted
-`warehouse_app` account.
+The deployed application runs on AWS EC2 and connects to Supabase PostgreSQL.
 
-## 9. Related Documentation
+Database configuration is supplied externally through the systemd environment file.
+
+The production setup and release process are described in:
+
+[Deployment Documentation](../DEPLOYMENT.md)
+
+## 11. Related Documentation
 
 - [Database Schema](DATABASE_SCHEMA.md)
 - [Data Dictionary](DATA_DICTIONARY.md)
-- [Logical Database Diagram](database_schema.png)
-- [Flyway Migrations](../../backend/src/main/resources/db/migration/)
-- [Database Security Scripts](../../database/security/)
-- [Test Data](../../database/seed/)
-- [Database Tests](../../database/tests/)
-- [Project README](../../README.md)
-
-## Production Health Check
-
-The deployed application can be checked using:
-
-```bash
-curl -i https://56.228.138.90/actuator/health
-```
-
-The health endpoint returned HTTP 200 with status UP
-after production deployment.
+- [Entity Relationship Diagram](database_schema.png)
+- [Automated Testing](../testing/AUTOMATED_TESTING.md)
+- [Project Overview](../../README.md)

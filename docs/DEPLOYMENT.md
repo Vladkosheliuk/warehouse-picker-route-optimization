@@ -2,26 +2,29 @@
 
 ## 1. Overview
 
-The Warehouse Picker Route Optimization Platform is deployed
-on AWS EC2 and accessible over HTTPS.
+The Warehouse Picker Route Optimization Platform is deployed on Amazon Web Services using an EC2 instance.
 
-The React frontend and Spring Boot backend are packaged
-into a single executable JAR. PostgreSQL is hosted on Supabase.
+The React frontend and Spring Boot backend are packaged into a single executable JAR.
 
-Deployment verification date: November 25, 2026.
+PostgreSQL is hosted separately on Supabase.
+
+The deployment was initially verified on November 25, 2026.
+
+The public deployment may contain an earlier revision until the current development version is released.
 
 ## 2. Application URLs
 
 | Resource | URL |
 |---|---|
-| Public application | https://56.228.138.90/ |
+| Application | https://56.228.138.90/ |
 | Health check | https://56.228.138.90/actuator/health |
 | Swagger UI | https://56.228.138.90/swagger-ui/index.html |
 | OpenAPI JSON | https://56.228.138.90/v3/api-docs |
 | OpenAPI YAML | https://56.228.138.90/v3/api-docs.yaml |
 
-Authentication is required for protected API endpoints.
-The public Swagger endpoints require final verification.
+Protected API endpoints require authentication.
+
+Public application availability and API documentation should be verified after each release.
 
 ## 3. Infrastructure
 
@@ -30,12 +33,10 @@ The public Swagger endpoints require final verification.
 | Cloud provider | Amazon Web Services |
 | Hosting service | Amazon EC2 |
 | AWS region | Europe (Stockholm), eu-north-1 |
-| Operating system | Ubuntu |
+| Operating system | Ubuntu 24.04 LTS |
 | Java runtime | Java 21 |
-| Backend | Spring Boot |
-| Frontend | React, TypeScript, Vite |
+| Application | Spring Boot and React |
 | Database | Supabase PostgreSQL |
-| ORM | Hibernate / Spring Data JPA |
 | Reverse proxy | Nginx |
 | Process management | systemd |
 | TLS certificate | Let's Encrypt |
@@ -44,102 +45,81 @@ The public Swagger endpoints require final verification.
 
 ## 4. Deployment Architecture
 
-```mermaid
-flowchart TD
-    User[Manager / Picker]
+The application is deployed as a single process managed by systemd.
 
-    subgraph AWS["AWS EC2 - Ubuntu"]
-        Nginx[Nginx Reverse Proxy]
-        Certbot[Certbot]
-        Systemd[Systemd Service]
+The request flow is:
 
-        subgraph Application["Executable Spring Boot JAR"]
-            Frontend[React Frontend]
-            Backend[Spring Boot REST API]
-            Security[Spring Security]
-            Services[Business Services]
-            Algorithms[Route Optimization]
-            JPA[Spring Data JPA]
-        end
-
-        Nginx -->|HTTP 127.0.0.1:8080| Application
-        Certbot -->|Certificate renewal| Nginx
-        Systemd -->|Process management| Application
-
-        Frontend --> Backend
-        Backend --> Security
-        Security --> Services
-        Services --> Algorithms
-        Services --> JPA
-    end
-
-    User -->|HTTPS 443| Nginx
-    JPA -->|JDBC| Database[(Supabase PostgreSQL)]
+```text
+Browser
+   |
+ HTTPS
+   |
+ Nginx
+   |
+ Spring Boot JAR
+   |
+ PostgreSQL
 ```
 
-The frontend and backend are served from the same origin.
-A separate frontend server is not required in production.
+Nginx receives external HTTPS requests and forwards them to the backend on port 8080.
+
+The Spring Boot application serves both the REST API and the packaged frontend.
+
+The frontend and backend therefore use the same origin in production.
+
+A separate Vite development server is not required.
 
 ## 5. Application Build
 
-The fullstack application is built using the Maven wrapper.
+The production artifact is generated using the Maven fullstack profile.
 
-Windows:
+From the repository root on Windows:
 
 ```powershell
 cd backend
 .\mvnw.cmd -Pfullstack clean verify
 ```
 
-Linux:
+On Linux:
 
 ```bash
 cd backend
 ./mvnw -Pfullstack clean verify
 ```
 
-Java 21 and Docker are required for the full build
-and Testcontainers integration tests.
+The fullstack build includes frontend compilation, backend testing, coverage verification and executable JAR packaging.
 
-The Maven fullstack profile installs frontend dependencies,
-builds the React application, packages its static resources,
-runs backend tests and verifies JaCoCo coverage.
+Java 21 and Docker are required for the verification process.
 
-Generated application artifact:
+Generated artifact:
 
-`backend/target/backend-0.0.1-SNAPSHOT.jar`
+```text
+backend/target/backend-0.0.1-SNAPSHOT.jar
+```
 
-The executable JAR is uploaded to the EC2 instance.
+Only a successfully verified build should be deployed.
 
 ## 6. Environment Configuration
 
-Production database settings are supplied through
-environment variables:
+Database credentials and other sensitive settings are supplied externally.
 
-- `DB_URL`
-- `DB_USERNAME`
-- `DB_PASSWORD`
-- `FLYWAY_USERNAME`
-- `FLYWAY_PASSWORD`
+The production environment file is located at:
 
-The environment file on the EC2 instance is:
+```text
+/etc/warehouse-picker.env
+```
 
-`/etc/warehouse-picker.env`
+Required database variables are described in the [Database Setup](database/DATABASE_SETUP.md) guide.
 
-The file is protected with permissions set to 600.
+The environment file is loaded by the systemd service and protected using restricted file permissions.
 
-Database credentials are not stored in the repository
-or embedded in the executable JAR.
-
-Flyway applies database migrations during application startup.
+Database credentials must not be embedded in the executable JAR or committed to version control.
 
 ## 7. Application Process Management
 
-The application runs as a systemd service named:
+The application runs as a systemd service named warehouse-picker.
 
-`warehouse-picker`
-
-Check the service status:
+Check its status:
 
 ```bash
 sudo systemctl status warehouse-picker
@@ -151,58 +131,92 @@ Restart the application:
 sudo systemctl restart warehouse-picker
 ```
 
-View application logs:
+View recent logs:
 
 ```bash
 sudo journalctl -u warehouse-picker -n 100 --no-pager
 ```
 
-The service is enabled to start automatically
-when the EC2 instance boots.
+Follow application logs:
+
+```bash
+sudo journalctl -u warehouse-picker -f
+```
 
 Spring Boot uses structured ECS logging.
 
-## 8. Network Configuration
+## 8. Network and HTTPS Configuration
 
-Spring Boot listens on the local server interface:
+The public application is accessed through Nginx.
 
-`127.0.0.1:8080`
-
-Nginx forwards incoming HTTPS requests to the application.
-
-AWS Security Group configuration:
-
-| Port | Protocol | Access |
+| Port | Purpose | Access |
 |---|---|---|
-| 22 | TCP | Restricted administrator IP |
-| 80 | TCP | Public HTTP |
-| 443 | TCP | Public HTTPS |
-| 8080 | TCP | No public inbound rule |
+| 22 | SSH administration | Restricted administrator access |
+| 80 | HTTP and certificate validation | Public |
+| 443 | HTTPS | Public |
+| 8080 | Internal Spring Boot API | No public inbound rule |
 
-HTTP requests are redirected to HTTPS, except for
-ACME challenge requests required for certificate renewal.
+Nginx forwards application requests to 127.0.0.1:8080.
 
-## 9. HTTPS Configuration
+HTTP requests are redirected to HTTPS, with exceptions where required for certificate validation.
 
-HTTPS is provided by a Let's Encrypt IP address certificate.
+The TLS certificate is managed through Certbot.
 
-Certbot manages certificate issuance and automatic renewal.
+### Certificate Verification
 
-A deployment hook validates the Nginx configuration
-and reloads Nginx after successful certificate renewal.
-
-The following command was used to verify renewal:
+Check the installed certificate:
 
 ```bash
-sudo /snap/bin/certbot renew --dry-run --run-deploy-hooks
+sudo /snap/bin/certbot certificates
 ```
 
-The simulated certificate renewal completed successfully.
+Check the certificate renewal timer:
 
-The initial certificate expires on December 1, 2026.
-The actual renewal should be verified before the assessment.
+```bash
+sudo systemctl list-timers --all | grep certbot
+```
 
-## 10. Deployment Verification
+Test certificate renewal:
+
+```bash
+sudo /snap/bin/certbot renew --dry-run
+```
+
+After an actual certificate renewal, verify the Nginx configuration and reload the service when required.
+
+```bash
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Certificate validity and renewal must be monitored to maintain HTTPS availability.
+
+## 9. Application Release Process
+
+The existing EC2 instance is reused for new releases.
+
+The release process consists of the following steps:
+
+1. Verify the current application source and automated tests.
+2. Build the fullstack executable JAR.
+3. Upload the new artifact to the EC2 instance.
+4. Preserve a copy of the previous working artifact.
+5. Replace the application artifact used by the systemd service.
+6. Restart the application service.
+7. Verify application health and HTTPS access.
+8. Verify authentication, API endpoints and main application workflows.
+
+The application artifact can be transferred using SCP over SSH.
+
+The existing systemd service configuration determines the executable JAR location.
+
+Database configuration remains separate from the application artifact.
+
+If a release fails, restore the previous compatible application artifact and restart the service.
+
+The current release process is performed manually after automated build verification.
+
+## 10. Production Verification
 
 ### Application Health
 
@@ -210,88 +224,75 @@ The actual renewal should be verified before the assessment.
 curl -i https://56.228.138.90/actuator/health
 ```
 
-Observed result:
+Expected result:
 
-```json
-{
-  "groups": ["liveness", "readiness"],
-  "status": "UP"
-}
-```
+- HTTP 200.
+- Application health status UP.
 
-HTTP status: 200.
-
-### HTTP to HTTPS Redirection
+### HTTPS Redirection
 
 ```bash
 curl -I http://56.228.138.90/actuator/health
 ```
 
-Observed result:
+Expected result:
 
-```text
-HTTP/1.1 301 Moved Permanently
-Location: https://56.228.138.90/actuator/health
-```
+- HTTP 301.
+- Redirect to the HTTPS address.
 
-### Authentication Verification
+### Unauthorized API Access
 
 ```bash
 curl -i -X POST https://56.228.138.90/api/routes/calculate/1
 ```
 
-Observed result:
+Expected result:
 
-```text
-HTTP/1.1 401
-WWW-Authenticate: Basic realm="Realm", charset="UTF-8"
-```
+- HTTP 401.
 
-The protected endpoint rejects unauthenticated requests.
+Protected operations must reject unauthenticated requests.
 
-## 11. Verification Summary
+### Functional Verification
 
-| Verification | Result |
-|---|---|
-| AWS EC2 deployment | Completed |
-| Application startup | Successful |
-| PostgreSQL connection | Successful |
-| Flyway migrations | Successful |
-| Nginx configuration | Valid |
-| HTTPS certificate | Installed |
-| Public health endpoint | HTTP 200 |
-| HTTP to HTTPS redirection | HTTP 301 |
-| Unauthorized API request | HTTP 401 |
-| Certificate renewal simulation | Successful |
-| Application autostart | Enabled |
-| Nginx autostart | Enabled |
-| Certbot renewal timer | Active |
-| Backend port restricted to loopback | Verified |
-| Authenticated production workflows | Pending final verification |
+After deploying the current development version, verify:
 
-## 12. Automated Testing and CI
+- Manager and picker authentication.
+- Warehouse and inventory management.
+- Picking task creation and assignment.
+- Route calculation and comparison.
+- Saved route restoration.
+- Product collection confirmation.
+- Task completion and persistence.
+- Swagger UI and OpenAPI availability.
 
-The automated tests run in isolated environments
-and do not require access to the production database.
+A backend restart invalidates existing browser JWT sessions because the signing key is generated during application startup.
 
-Verified CI results from November 24, 2026:
+Persistent application data remains stored in PostgreSQL.
 
-- Backend: 93 tests passed.
-- Frontend: 7 component tests passed.
-- Playwright: 2 end-to-end tests passed.
-- JaCoCo: both 70% coverage thresholds satisfied.
+## 11. Continuous Integration
 
-GitHub Actions:
+GitHub Actions provides automated backend, frontend and end-to-end verification.
 
-- [Backend Tests](https://github.com/Vladkosheliuk/warehouse-picker-route-optimization/actions/runs/45446623377)
-- [Frontend CI](https://github.com/Vladkosheliuk/warehouse-picker-route-optimization/actions/runs/45444573211)
-- [Playwright E2E](https://github.com/Vladkosheliuk/warehouse-picker-route-optimization/actions/runs/45444573097)
+The workflow configurations are available in:
 
-## 13. Related Documentation
+[GitHub Actions Workflows](../.github/workflows/)
 
-- [Project README](../README.md)
-- [Frontend Documentation](../frontend/README.md)
-- [API Reference](api/API_REFERENCE.md)
-- [Getting Started](api/GETTING_STARTED.md)
-- [Database Setup](database/DATABASE_SETUP.md)
+Published workflow results:
+
+[GitHub Actions](https://github.com/Vladkosheliuk/warehouse-picker-route-optimization/actions)
+
+Current local test results and coverage are documented separately:
+
 - [Automated Testing](testing/AUTOMATED_TESTING.md)
+- [Frontend Testing](frontend/TESTING.md)
+- [Performance Testing](testing/PERFORMANCE_TESTING.md)
+
+Automated production deployment is not part of the current release process.
+
+## 12. Related Documentation
+
+- [Project Overview](../README.md)
+- [System Architecture](ARCHITECTURE.md)
+- [Database Setup](database/DATABASE_SETUP.md)
+- [Getting Started](api/GETTING_STARTED.md)
+- [API Reference](api/API_REFERENCE.md)

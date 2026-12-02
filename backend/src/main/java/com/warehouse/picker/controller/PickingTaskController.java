@@ -2,6 +2,7 @@ package com.warehouse.picker.controller;
 
 import com.warehouse.picker.dto.PickingTaskDto.*;
 import com.warehouse.picker.service.PickingTaskService;
+import com.warehouse.picker.service.PickingTaskAssignmentService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,9 +23,13 @@ import java.util.List;
 public class PickingTaskController {
 
     private final PickingTaskService service;
+    private final PickingTaskAssignmentService assignmentService;
 
-    public PickingTaskController(PickingTaskService service) {
+    public PickingTaskController(
+            PickingTaskService service,
+            PickingTaskAssignmentService assignmentService) {
         this.service = service;
+        this.assignmentService = assignmentService;
     }
 
     @GetMapping
@@ -50,22 +55,48 @@ public class PickingTaskController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Create and assign a task (MANAGER)")
+    @Operation(
+            summary = "Create and assign a picking task (MANAGER)",
+            description = """
+                Creates a picking task for the selected warehouse,
+                products, quantities and active picker.
+
+                Validates product availability and prepares
+                the recommended picking route.
+
+                Task creation and route preparation are performed
+                within the same transaction.
+
+                If route preparation fails, the task is not saved.
+                """
+    )
     public TaskResponse create(
             @Valid @RequestBody CreateRequest request,
             Authentication authentication
     ) {
-        return service.create(request, authentication);
+        return assignmentService.create(request, authentication);
     }
 
     @PostMapping("/{id}/assign")
-    @Operation(summary = "Assign or reassign a task (MANAGER)")
+    @Operation(
+            summary = "Assign or reassign a picking task (MANAGER)",
+            description = """
+                Assigns a new or previously assigned task
+                to an active picker.
+
+                Prepares the recommended picking route
+                or restores the existing saved route.
+
+                Assignment and route preparation are performed
+                within the same transaction.
+                """
+    )
     public TaskResponse assign(
             @PathVariable Long id,
             @Valid @RequestBody AssignRequest request,
             Authentication authentication
     ) {
-        return service.assign(id, request, authentication);
+        return assignmentService.assign(id, request, authentication);
     }
 
     @PostMapping("/{id}/start")

@@ -1,337 +1,527 @@
-# Warehouse Picker Route Optimization API — Reference
+# REST API Reference
 
-- **API version:** 1.0.0
-- **Specification:** OpenAPI 3.1
-- **Local base URL:** `http://localhost:8080`
-- **Production base URL:** `https://56.228.138.90`
-- **Production Swagger UI:** https://56.228.138.90/swagger-ui/index.html
-- **Authentication:** HTTP Basic
-- **Interactive documentation:** [Swagger UI](http://localhost:8080/swagger-ui/index.html)
-- **Machine-readable contract:** [openapi.yaml](openapi.yaml)
+## 1. Overview
 
-## Overview
+The Warehouse Picker Route Optimization API provides
+access to warehouse management, inventory, user accounts,
+picking tasks and route planning.
 
-The API supports warehouse administration, user management, importing warehouse graphs, product availability lookup, task assignment and fulfillment, and calculation of two picking-route strategies.
-
-The current controller set exposes **21 HTTP operations**. Route calculation is read-like but uses `POST`; it does not persist calculated routes.
-
-## Authentication and authorization
-
-All `/api/**` operations require authentication. Use an HTTP Basic `Authorization` header over HTTPS outside local development.
-
-| Area | Permitted roles |
+| Property | Value |
 |---|---|
-| `GET /api/auth/me` | `MANAGER`, `PICKER` |
-| `/api/warehouses/**` | `MANAGER` |
-| `/api/users` | `MANAGER` |
-| `/api/catalog/products` | `MANAGER` |
-| `GET /api/tasks`, `POST /api/tasks`, `POST /api/tasks/{id}/assign`, `POST /api/tasks/{id}/cancel` | `MANAGER` |
-| `GET /api/tasks/my`, `POST /api/tasks/{id}/start`, `POST /api/tasks/{id}/items/{itemId}/collect`, `POST /api/tasks/{id}/complete` | `PICKER` |
-| `GET /api/tasks/{id}` | `MANAGER` or assigned `PICKER` |
-| `POST /api/routes/calculate/{taskId}` | `MANAGER` or assigned `PICKER` for an available task |
+| API version | 1.0.0 |
+| Architecture | REST |
+| Data format | JSON |
+| Specification | OpenAPI 3.1 |
+| API operations | 32 |
+| Local server | http://localhost:8080 |
+| API prefix | /api |
 
-Role restrictions for tasks are checked in `PickingTaskService`. A picker cannot retrieve or calculate another picker's task. The backend additionally rejects use of inactive accounts when task operations resolve the current user.
+The complete request and response schemas are available
+in the [OpenAPI specification](openapi.yaml).
 
-**Note:** `/actuator/health`, Swagger UI, and OpenAPI endpoints are publicly readable in the current security configuration.
+All identifiers and example values in this document
+are illustrative.
 
-## Endpoint index
+## 2. Authentication
 
-| Method | Path | Purpose | Role | Success |
-|---|---|---|---|---|
-| `GET` | `/api/auth/me` | Current username and role | Both | `200` |
-| `GET` | `/api/warehouses` | List warehouses | Manager | `200` |
-| `GET` | `/api/warehouses/{id}` | Get warehouse | Manager | `200` |
-| `POST` | `/api/warehouses` | Create warehouse | Manager | `201` |
-| `PUT` | `/api/warehouses/{id}` | Update warehouse | Manager | `200` |
-| `DELETE` | `/api/warehouses/{id}` | Delete warehouse | Manager | `204` |
-| `GET` | `/api/warehouses/{warehouseId}/map` | Get warehouse graph | Manager | `200` |
-| `POST` | `/api/warehouses/{warehouseId}/map/import` | Import graph into empty warehouse | Manager | `201` |
-| `GET` | `/api/users` | List user accounts | Manager | `200` |
-| `POST` | `/api/users` | Create user account | Manager | `201` |
-| `GET` | `/api/catalog/products?warehouseId={id}` | Products in warehouse with stock | Manager | `200` |
-| `GET` | `/api/tasks` | List all tasks | Manager | `200` |
-| `GET` | `/api/tasks/my` | List own assigned tasks | Picker | `200` |
-| `GET` | `/api/tasks/{id}` | Get a task | Manager / assigned picker | `200` |
-| `POST` | `/api/tasks` | Create and assign task | Manager | `201` |
-| `POST` | `/api/tasks/{id}/assign` | Assign or reassign task | Manager | `200` |
-| `POST` | `/api/tasks/{id}/start` | Start assigned task | Picker | `200` |
-| `POST` | `/api/tasks/{id}/items/{itemId}/collect` | Record collected quantity | Picker | `200` |
-| `POST` | `/api/tasks/{id}/complete` | Complete task | Picker | `200` |
-| `POST` | `/api/tasks/{id}/cancel` | Cancel task | Manager | `200` |
-| `POST` | `/api/routes/calculate/{taskId}` | Compare optimized and S-shape routes | Manager / assigned picker | `200` |
+The API supports two authentication mechanisms:
 
-## 1. Authentication
+- HTTP Basic for external API clients.
+- JWT authentication using an HttpOnly cookie for
+  browser sessions.
 
-### `GET /api/auth/me`
+Browser requests that modify application data also
+require CSRF protection.
 
-Returns the username and role of the authenticated account. No request body.
+| Role | Responsibilities |
+|---|---|
+| MANAGER | Warehouse, inventory, user and task management |
+| PICKER | Access to assigned tasks and picking operations |
 
-Example `200 OK` response:
+Authentication instructions are provided in
+[Getting Started](GETTING_STARTED.md).
 
-```json
-{
-  "username": "picker_demo",
-  "role": "PICKER"
-}
-```
+## 3. Authentication Endpoints
 
-The login name is illustrative. Invalid or missing Basic credentials yield `401`. An unsupported application role is rejected with `403`.
+| Method | Endpoint | Success | Other responses |
+|---|---|---:|---|
+| GET | /api/auth/csrf | 200 | 401, 403 |
+| POST | /api/auth/login | 204 | 400, 401, 403 |
+| GET | /api/auth/me | 200 | 401, 403 |
+| POST | /api/auth/logout | 204 | 401, 403 |
 
-## 2. Warehouse management
+### Get CSRF Token
 
-All five operations require `MANAGER`.
+`GET /api/auth/csrf`
 
-### `GET /api/warehouses`
+No request body or query parameters are required.
 
-Returns an array of `WarehouseDTO` objects; an empty database returns `[]`.
-
-### `GET /api/warehouses/{id}`
-
-Returns the warehouse with the specified numeric database ID, or `404` when missing.
-
-### `POST /api/warehouses`
-
-Request body:
+Example response:
 
 ```json
 {
-  "name": "API Test Warehouse",
-  "description": "Disposable warehouse for integration testing"
+  "headerName": "X-XSRF-TOKEN",
+  "token": "<csrf-token>"
 }
 ```
 
-Example `201 Created` response (generated ID varies):
+The client must retain the associated CSRF cookie.
+
+### Login
+
+`POST /api/auth/login`
+
+Requires the CSRF cookie and header.
+
+Example request:
 
 ```json
 {
-  "id": 42,
-  "name": "API Test Warehouse",
-  "description": "Disposable warehouse for integration testing"
+  "username": "demo-manager",
+  "password": "<password>"
 }
 ```
 
-### `PUT /api/warehouses/{id}`
+A successful response returns HTTP 204 and issues
+the authentication cookie.
 
-Replaces the editable name and description of an existing warehouse. Returns updated `WarehouseDTO` with `200`; missing warehouse yields `404`.
+### Current User
 
-### `DELETE /api/warehouses/{id}`
+`GET /api/auth/me`
 
-Deletes an existing warehouse. A successful response is
-`204 No Content` without a JSON body.
+Example response:
 
-If the warehouse does not exist, the API returns
-`404 Not Found`.
+```json
+{
+  "username": "demo-manager",
+  "role": "MANAGER"
+}
+```
 
-Warehouses with related graph or picking task records
-cannot be deleted. In this case, the API returns
-`409 Conflict` with a descriptive error message.
+### Logout
 
-### `WarehouseDTO` fields
+`POST /api/auth/logout`
 
-| Field | Type | Constraints |
-|---|---|---|
-| `id` | int64, nullable in input | Assigned by database |
-| `name` | string | Required, nonblank, at most 150 characters, must contain at least one letter or digit |
-| `description` | string or null | Optional, at most 1000 characters |
+Requires an authenticated JWT session and a valid
+CSRF token.
 
-## 3. Warehouse maps
+No request body is required.
 
-Both operations require `MANAGER`.
+The access token is revoked and its cookie is cleared.
 
-### `GET /api/warehouses/{warehouseId}/map`
+## 4. Warehouse Management
 
-Returns the stored warehouse graph in `WarehouseMapDTO` format. Missing warehouse returns `404`. A warehouse without a map can return empty `nodes` and `edges` arrays.
+All warehouse management operations require
+the MANAGER role.
 
-### `POST /api/warehouses/{warehouseId}/map/import`
+| Method | Endpoint | Success | Other responses |
+|---|---|---:|---|
+| GET | /api/warehouses | 200 | 401, 403 |
+| GET | /api/warehouses/{id} | 200 | 401, 403, 404 |
+| POST | /api/warehouses | 201 | 400, 401, 403 |
+| PUT | /api/warehouses/{id} | 200 | 400, 401, 403, 404 |
+| DELETE | /api/warehouses/{id} | 204 | 401, 403, 404, 409 |
 
-Imports a graph **only into a warehouse with no existing nodes or edges**. Returns `201 Created` and the submitted `WarehouseMapDTO`. Re-importing an existing map results in `409`.
+Example create request:
 
-Minimal example request:
+`POST /api/warehouses`
+
+```json
+{
+  "name": "Demo Warehouse",
+  "description": "Warehouse used for route testing"
+}
+```
+
+Example update request:
+
+`PUT /api/warehouses/1`
+
+```json
+{
+  "name": "Updated Warehouse",
+  "description": "Updated warehouse description"
+}
+```
+
+Example warehouse response:
+
+```json
+{
+  "id": 1,
+  "name": "Updated Warehouse",
+  "description": "Updated warehouse description"
+}
+```
+
+The list endpoint returns an array of warehouse objects.
+
+Deletion returns HTTP 204 with no response body.
+
+Warehouses with dependent records cannot be deleted.
+
+## 5. Warehouse Maps
+
+Warehouse maps represent the navigation graph.
+
+| Method | Endpoint | Success | Other responses |
+|---|---|---:|---|
+| GET | /api/warehouses/{warehouseId}/map | 200 | 401, 403, 404 |
+| POST | /api/warehouses/{warehouseId}/map/import | 201 | 400, 401, 403, 404, 409 |
+
+Both operations require the MANAGER role.
+
+Example map import:
+
+`POST /api/warehouses/1/map/import`
 
 ```json
 {
   "nodes": [
-    {"code": "ENTRY", "type": "ENTRANCE", "x": 0, "y": 0},
-    {"code": "S01", "type": "STORAGE", "x": 10, "y": 0},
-    {"code": "EXIT", "type": "EXIT", "x": 20, "y": 0}
+    {
+      "code": "ENTRY",
+      "type": "ENTRANCE",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "code": "S1",
+      "type": "STORAGE",
+      "x": 0,
+      "y": 5
+    },
+    {
+      "code": "EXIT",
+      "type": "EXIT",
+      "x": 0,
+      "y": 10
+    }
   ],
   "edges": [
-    {"from": "ENTRY", "to": "S01", "distanceM": 10, "bidirectional": true},
-    {"from": "S01", "to": "EXIT", "distanceM": 10, "bidirectional": true}
+    {
+      "from": "ENTRY",
+      "to": "S1",
+      "distanceM": 5,
+      "bidirectional": true
+    },
+    {
+      "from": "S1",
+      "to": "EXIT",
+      "distanceM": 5,
+      "bidirectional": true
+    }
   ]
 }
 ```
 
-Constraints:
+The import and retrieval operations return the
+warehouse graph using the WarehouseMapDTO model.
 
-- `nodes`: 3–1000 entries; `edges`: 1–5000 entries.
-- Each node has a unique `code` matching `[A-Za-z0-9_-]{1,50}`, a valid `type`, and decimal `x`/`y` coordinates.
-- Node types: `ENTRANCE`, `EXIT`, `INTERSECTION`, `STORAGE`.
-- Edge fields: `from`, `to`, positive `distanceM` (at least `0.01`), and `bidirectional`.
-- Exactly one entrance, one exit, and at least one storage node are required.
-- Duplicate or self-referencing edges and unknown node references are rejected.
-- All graph nodes must be reachable from the entrance and must have a path to the exit, respecting edge direction.
+Supported node types:
 
-Validation failures generally return `400`; existing maps return `409`.
+- ENTRANCE
+- EXIT
+- INTERSECTION
+- STORAGE
 
-## 4. User management
+The map must contain valid node references,
+positive edge distances and navigable connections.
 
-Both operations require `MANAGER`.
+The import operation is intended for warehouses
+without an existing map.
 
-### `GET /api/users`
+## 6. User Management
 
-Returns an array of user accounts without password hashes.
+| Method | Endpoint | Success | Other responses |
+|---|---|---:|---|
+| GET | /api/users | 200 | 401, 403 |
+| POST | /api/users | 201 | 400, 401, 403, 409 |
 
-Illustrative `200 OK` response:
+Both operations require the MANAGER role.
 
-```json
-[
-  {
-    "id": 3,
-    "username": "picker_demo",
-    "fullName": "Demo Picker",
-    "role": "PICKER",
-    "active": true
-  }
-]
-```
+Example request:
 
-### `POST /api/users`
-
-Creates a `MANAGER` or `PICKER` account. The password is encoded with BCrypt and never returned in the response.
-
-Example `CreateUserRequest`:
+`POST /api/users`
 
 ```json
 {
-  "username": "picker_demo",
+  "username": "demo-picker",
   "fullName": "Demo Picker",
-  "password": "replace-with-strong-password",
+  "password": "<password-at-least-12-characters>",
   "role": "PICKER"
 }
 ```
 
-The password is a placeholder, not a usable credential. The response is `201 Created` with a `UserResponse` object.
+Example response:
 
-| Field | Validation |
-|---|---|
-| `username` | Required; matches `[A-Za-z0-9._-]{3,100}` |
-| `fullName` | Required, nonblank, maximum 150 characters |
-| `password` | Required, 12–72 characters |
-| `role` | `MANAGER` or `PICKER` |
+```json
+{
+  "id": 2,
+  "username": "demo-picker",
+  "fullName": "Demo Picker",
+  "role": "PICKER",
+  "active": true
+}
+```
 
-A duplicate username yields `409 Conflict`. Bean Validation failures yield `400 Bad Request`.
+The list operation returns an array of user objects.
 
-## 5. Product catalog
+Passwords and password hashes are not included
+in user responses.
 
-### `GET /api/catalog/products?warehouseId={id}`
+## 7. Product Catalog and Inventory
 
-**Role:** `MANAGER`.
+All operations in this section require the MANAGER role.
 
-`warehouseId` is a required numeric query parameter. Returns products with positive available stock aggregated across storage locations in the selected warehouse, sorted by SKU.
+| Method | Endpoint | Success | Other responses |
+|---|---|---:|---|
+| GET | /api/catalog/products?warehouseId={id} | 200 | 400, 401, 403, 404 |
+| GET | /api/catalog/warehouses/{warehouseId}/inventory | 200 | 401, 403, 404 |
+| POST | /api/catalog/warehouses/{warehouseId}/inventory | 201 | 400, 401, 403, 404, 409 |
+| PUT | /api/catalog/warehouses/{warehouseId}/inventory/{locationId} | 200 | 400, 401, 403, 404, 409 |
+| POST | /api/catalog/warehouses/{warehouseId}/inventory/import | 201 | 400, 401, 403, 404, 409 |
 
-Illustrative `200 OK` response:
+### Available Products
+
+`GET /api/catalog/products?warehouseId=1`
+
+Example response:
 
 ```json
 [
   {
-    "id": 1,
-    "sku": "DEMO-001",
-    "name": "Demo Product",
-    "weightKg": 0.5,
-    "availableQuantity": 12
+    "id": 10,
+    "sku": "CHAIR-001",
+    "name": "Office Chair",
+    "weightKg": 12.5,
+    "availableQuantity": 50
   }
 ]
 ```
 
-Missing warehouse returns `404`. A warehouse with no available products returns `[]`.
+This operation provides product options for
+picking task creation.
 
-## 6. Picking tasks
+### Warehouse Inventory
 
-A task consists of a warehouse, creator, assigned picker, status, timestamps, and task item lines. IDs shown below are illustrative and must be replaced with actual database IDs.
+`GET /api/catalog/warehouses/1/inventory`
 
-### `POST /api/tasks`
+Returns one record per product and storage location,
+including inventory positions with zero stock.
 
-**Role:** `MANAGER`. Creates and assigns a task in `ASSIGNED` state. Returns `201 Created` and `TaskResponse`.
+Example response:
+
+```json
+[
+  {
+    "locationId": 8,
+    "productId": 10,
+    "sku": "CHAIR-001",
+    "name": "Office Chair",
+    "weightKg": 12.5,
+    "nodeId": 5,
+    "locationCode": "S1",
+    "quantity": 50
+  }
+]
+```
+
+### Add Inventory
+
+`POST /api/catalog/warehouses/1/inventory`
+
+Example request:
 
 ```json
 {
-  "warehouseId": 1,
-  "pickerId": 3,
+  "sku": "CHAIR-001",
+  "name": "Office Chair",
+  "weightKg": 12.5,
+  "locationCode": "S1",
+  "quantity": 50
+}
+```
+
+Returns the created InventoryItem object.
+
+An existing SKU can be reused when its product
+information matches.
+
+Existing inventory positions are not overwritten.
+
+### Update Inventory
+
+`PUT /api/catalog/warehouses/1/inventory/8`
+
+Example request:
+
+```json
+{
+  "sku": "CHAIR-002",
+  "name": "Updated Office Chair",
+  "weightKg": 13,
+  "locationCode": "S1",
+  "quantity": 75
+}
+```
+
+Returns the updated InventoryItem object.
+
+The SKU, name and weight belong to the shared product
+record and therefore affect all warehouses containing
+that product.
+
+The location and quantity belong to the selected
+inventory position.
+
+Products used in open picking tasks cannot be modified.
+
+### Import Inventory
+
+`POST /api/catalog/warehouses/1/inventory/import`
+
+Example request:
+
+```json
+{
   "items": [
-    {"productId": 1, "quantity": 2},
-    {"productId": 2, "quantity": 1}
+    {
+      "sku": "LAMP-001",
+      "name": "Desk Lamp",
+      "weightKg": 1.2,
+      "locationCode": "S1",
+      "quantity": 20
+    }
   ]
 }
 ```
 
-Fields `warehouseId`, `pickerId`, `productId`, and `quantity` must be positive. `items` must be nonempty. Duplicate products are rejected (`400`), unknown warehouse/product/picker IDs return `404`, an inactive or non-picker account yields `400`, and insufficient warehouse stock yields `409`.
+The endpoint accepts between 1 and 200 inventory positions.
 
-### `GET /api/tasks`
+The import is transactional. If an item fails validation,
+the submitted batch is not partially saved.
 
-**Role:** `MANAGER`. Returns all tasks, newest ID first.
+The response contains the created inventory positions.
 
-### `GET /api/tasks/my`
+CSV files are parsed by the frontend and submitted
+to this endpoint as JSON.
 
-**Role:** `PICKER`. Returns tasks assigned to the current picker, newest ID first.
+## 8. Picking Tasks
 
-### `GET /api/tasks/{id}`
+### Endpoint Index
 
-**Role:** `MANAGER` or the picker assigned to this task. Returns `TaskResponse`. Missing task returns `404`; unauthorized task ownership yields `403`.
+| Method | Endpoint | Role | Success | Other responses |
+|---|---|---|---:|---|
+| GET | /api/tasks | MANAGER | 200 | 401, 403 |
+| POST | /api/tasks | MANAGER | 201 | 400, 401, 403, 404, 409 |
+| GET | /api/tasks/my | PICKER | 200 | 401, 403 |
+| GET | /api/tasks/{id} | Both | 200 | 401, 403, 404 |
+| POST | /api/tasks/{id}/assign | MANAGER | 200 | 400, 401, 403, 404, 409 |
+| POST | /api/tasks/{id}/start | PICKER | 200 | 401, 403, 404, 409 |
+| POST | /api/tasks/{id}/items/{itemId}/collect | PICKER | 200 | 400, 401, 403, 404, 409 |
+| POST | /api/tasks/{id}/complete | PICKER | 200 | 401, 403, 404, 409 |
+| POST | /api/tasks/{id}/cancel | MANAGER | 200 | 401, 403, 404, 409 |
 
-### `POST /api/tasks/{id}/assign`
+Pickers can access only tasks assigned to their accounts.
 
-**Role:** `MANAGER`. Assigns or reassigns a `NEW` or `ASSIGNED` task and returns `200 OK`.
+### Create and Assign a Task
 
-```json
-{"pickerId": 3}
-```
-
-Other task states yield `409 Conflict`.
-
-### `POST /api/tasks/{id}/start`
-
-**Role:** assigned `PICKER`. Changes state from `ASSIGNED` to `IN_PROGRESS`, sets `startedAt`, and returns the updated task. Other states yield `409`.
-
-### `POST /api/tasks/{id}/items/{itemId}/collect`
-
-**Role:** assigned `PICKER`. Adds collected quantity to one task item when task state is `IN_PROGRESS`.
-
-```json
-{"quantity": 1}
-```
-
-Quantity must be positive. The cumulative collected quantity cannot exceed `requiredQuantity` (`409`). A nonexistent item returns `404`; an item from another task returns `400`.
-
-**Current limitation:** This operation updates the collected quantity, but does not deduct stock from `product_locations`.
-
-### `POST /api/tasks/{id}/complete`
-
-**Role:** assigned `PICKER`. Only an `IN_PROGRESS` task with every required quantity collected can be completed; otherwise returns `409`. The success response contains the task in `COMPLETED` state.
-
-### `POST /api/tasks/{id}/cancel`
-
-**Role:** `MANAGER`. Cancels a task unless it is already `COMPLETED` or `CANCELLED`; invalid state yields `409`.
-
-### `TaskResponse` example
+`POST /api/tasks`
 
 ```json
 {
-  "id": 5,
+  "warehouseId": 1,
+  "pickerId": 2,
+  "items": [
+    {
+      "productId": 10,
+      "quantity": 2
+    }
+  ]
+}
+```
+
+The backend validates the task and prepares the
+recommended route within the assignment transaction.
+
+If route preparation fails, task creation is rolled back.
+
+### Assign or Reassign
+
+`POST /api/tasks/15/assign`
+
+```json
+{
+  "pickerId": 2
+}
+```
+
+The operation is available for tasks in an
+appropriate assignment state.
+
+### Start a Task
+
+`POST /api/tasks/15/start`
+
+No request body is required.
+
+The assigned picker starts the task, changing its
+status to IN_PROGRESS.
+
+### Collect Product Quantity
+
+`POST /api/tasks/15/items/21/collect`
+
+```json
+{
+  "quantity": 1
+}
+```
+
+This operation supports quantity-based collection
+where a saved route is not controlling the workflow.
+
+For tasks with a saved route, use the route
+confirmation endpoint described in Section 10.
+
+### Complete or Cancel a Task
+
+```text
+POST /api/tasks/15/complete
+POST /api/tasks/15/cancel
+```
+
+Neither operation requires a request body.
+
+Completion requires the necessary product quantities
+to have been collected.
+
+Cancellation is restricted to permitted task states.
+
+### Task Response
+
+Task retrieval and successful task operations return
+the TaskResponse model.
+
+Example:
+
+```json
+{
+  "id": 15,
   "warehouseId": 1,
   "warehouseName": "Demo Warehouse",
-  "assignedPickerId": 3,
-  "assignedPickerUsername": "picker_demo",
+  "assignedPickerId": 2,
+  "assignedPickerUsername": "demo-picker",
   "status": "ASSIGNED",
-  "createdAt": "2026-11-23T18:00:00Z",
+  "createdAt": "2026-12-02T12:00:00Z",
   "startedAt": null,
   "completedAt": null,
   "items": [
     {
-      "id": 11,
-      "productId": 1,
-      "sku": "DEMO-001",
-      "productName": "Demo Product",
+      "id": 21,
+      "productId": 10,
+      "sku": "CHAIR-001",
+      "productName": "Office Chair",
       "requiredQuantity": 2,
       "collectedQuantity": 0
     }
@@ -339,297 +529,273 @@ Quantity must be positive. The cumulative collected quantity cannot exceed `requ
 }
 ```
 
-These IDs, product names, and timestamps are illustrative. The actual database determines them.
+The task list endpoints return arrays of this model.
 
-Task status values: `NEW`, `ASSIGNED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`.
+Supported task statuses:
 
-## 7. Route optimization
+- NEW
+- ASSIGNED
+- IN_PROGRESS
+- COMPLETED
+- CANCELLED
 
-### `POST /api/routes/calculate/{taskId}`
+## 9. Picking Navigation
 
-**Role:** `MANAGER`, or the picker assigned to the task if its status is `ASSIGNED` or `IN_PROGRESS`. No request body.
+`GET /api/tasks/{taskId}/map`
 
-Returns a `RouteComparison`:
+Success response: HTTP 200.
+
+The operation returns the warehouse navigation graph
+associated with the selected task.
+
+Pickers are restricted to their own eligible tasks.
+
+Example response:
 
 ```json
 {
-  "taskId": 1,
+  "taskId": 15,
   "warehouseId": 1,
-  "optimized": {
-    "stops": [
-      {
-        "nodeId": 9,
-        "productId": 3,
-        "quantity": 2,
-        "distanceFromPreviousM": 20,
-        "carriedWeightAfterKg": 3
-      },
-      {
-        "nodeId": 2,
-        "productId": null,
-        "quantity": 0,
-        "distanceFromPreviousM": 30,
-        "carriedWeightAfterKg": 3
-      }
-    ],
-    "totalDistanceM": 50,
-    "loadDistanceKgM": 90,
-    "fullPathNodeIds": [1, 9, 2]
-  },
-  "sShape": {
-    "stops": [
-      {
-        "nodeId": 9,
-        "productId": 3,
-        "quantity": 2,
-        "distanceFromPreviousM": 20,
-        "carriedWeightAfterKg": 3
-      },
-      {
-        "nodeId": 2,
-        "productId": null,
-        "quantity": 0,
-        "distanceFromPreviousM": 30,
-        "carriedWeightAfterKg": 3
-      }
-    ],
-    "totalDistanceM": 50,
-    "loadDistanceKgM": 90,
-    "fullPathNodeIds": [1, 9, 2]
-  }
-}
-```
-
-**Illustrative shape only:** the numeric route values and paths above are not a recorded test result. Use the actual calculation output for performance conclusions.
-
-| Field | Meaning |
-|---|---|
-| `taskId` | Requested picking task |
-| `warehouseId` | Warehouse containing the task |
-| `optimized`, `sShape` | Results from the two strategies |
-| `stops[]` | Ordered collection stops and final exit |
-| `totalDistanceM` | Total walking distance (m) |
-| `loadDistanceKgM` | Accumulated distance × carried load (kg·m) |
-| `fullPathNodeIds[]` | Graph node IDs, including intermediate nodes |
-| `distanceFromPreviousM` | Travel distance from preceding stop (m) |
-| `carriedWeightAfterKg` | Load after the current collection (kg) |
-
-The optimized method uses a greedy score of shortest-path distance plus `0.1 ×` candidate item weight. Shortest paths are calculated on the warehouse graph. The S-shape approach is a coordinate/aisle-based baseline. The optimized method is a **heuristic**, not a guaranteed global optimum.
-
-Possible errors: `403` when a picker does not own the task; `404` for an unknown task; `409` for cancelled/unavailable task state, missing entrance or exit, no items to pick, or insufficient stock; `400` for invalid or unreachable path conditions. Authentication failures return `401`.
-
-**Persistence:** Neither algorithm's result is saved by this endpoint. The database includes `picking_routes` and `route_stops` tables for potential future persistence.
-
-## 8. Error responses
-
-Application-level errors handled by `GlobalExceptionHandler` use fields such as:
-
-```json
-{
-  "timestamp": "2026-11-23T18:00:00Z",
-  "status": 404,
-  "error": "Not Found",
-  "message": "Picking task not found: 999999999",
-  "path": "/api/tasks/999999999"
-}
-```
-
-Bean Validation failures can additionally include `fieldErrors`:
-
-```json
-{
-  "timestamp": "2026-11-23T18:00:00Z",
-  "status": 400,
-  "error": "Bad Request",
-  "message": "Request validation failed",
-  "path": "/api/users",
-  "fieldErrors": {
-    "username": "must match the required pattern"
-  }
-}
-```
-
-The `fieldErrors` messages vary with the constraint and input. **Security filter `401` and `403` responses may have empty bodies**. Some framework-generated validation and `ResponseStatusException` responses may differ from the application-level JSON error format.
-
-| Code | Meaning | Examples |
-|---|---|---|
-| `200` | Successful read, update, or calculation | GET, PUT, task transitions |
-| `201` | Created | Warehouse, user, task, map import |
-| `204` | Deleted | Warehouse deletion |
-| `400` | Bad Request | Bean Validation, duplicate products, malformed graph |
-| `401` | Unauthorized | Missing/invalid Basic credentials |
-| `403` | Forbidden | Wrong role or unauthorized task ownership |
-| `404` | Not Found | Unknown warehouse, task, user, or item |
-| `409` | Conflict | Duplicate username, insufficient stock, invalid task state, repeated map import |
-| `500` | Internal Server Error | Unhandled technical/database problem; not a normal business outcome |
-
-OpenAPI response definitions describe supported or expected statuses. They are not a guarantee that all error responses share one serialized JSON schema.
-
-## 9. Reproducibility and maintenance
-
-The authoritative API contract is generated by springdoc-openapi from the running Spring Boot application. After changing controllers, DTOs, validation, or OpenAPI annotations, re-export the specification **from the repository root**:
-
-```powershell
-Invoke-WebRequest -Uri "http://localhost:8080/v3/api-docs.yaml" -OutFile "docs/api/openapi.yaml"
-
-npx --yes @redocly/cli@latest lint docs/api/openapi.yaml
-```
-
-See [Getting Started](GETTING_STARTED.md), [Integration Tutorial](INTEGRATION_TUTORIAL.md), and [Database Setup](../database/DATABASE_SETUP.md). All examples in this document are explanatory unless expressly identified as a measured result.
-
-
-## 10. Request and Response Examples for All Endpoints
-
-The following table provides examples for all 21 REST API operations.
-
-Base URLs:
-
-- Local: `http://localhost:8080`
-- Production: `https://56.228.138.90`
-
-Use the local environment for requests that create, update
-or delete test data.
-
-Authentication: HTTP Basic. All requests require a valid username and password.
-
-For compactness, response examples show representative fields. Complete JSON response models are documented in Sections 1–8 and in [OpenAPI Specification](openapi.yaml). IDs are illustrative.
-
-### 10.1 Authentication
-
-| Method | Endpoint | Request Example | Response Example | Errors |
-|---|---|---|---|---|
-| GET | `/api/auth/me` | No body | `200 {"username":"manager","role":"MANAGER"}` | 401, 403 |
-
-### 10.2 Warehouse Management
-
-| Method | Endpoint | Request Example | Response Example | Errors |
-|---|---|---|---|---|
-| GET | `/api/warehouses` | No body | `200 [{"id":1,"name":"Demo Warehouse","description":"Test warehouse"}]` | 401, 403 |
-| GET | `/api/warehouses/1` | No body | `200 {"id":1,"name":"Demo Warehouse","description":"Test warehouse"}` | 401, 403, 404 |
-| POST | `/api/warehouses` | `{"name":"New Warehouse","description":"Test"}` | `201 {"id":2,"name":"New Warehouse","description":"Test"}` | 400, 401, 403 |
-| PUT | `/api/warehouses/2` | `{"name":"Updated Warehouse","description":"Updated"}` | `200 {"id":2,"name":"Updated Warehouse","description":"Updated"}` | 400, 401, 403, 404 |
-| DELETE | `/api/warehouses/2` | No body | `204 No Content` | 401, 403, 404, 409 |
-
-Warehouse deletion returns `409 Conflict` when dependent database records exist.
-
-### 10.3 Warehouse Maps
-
-| Method | Endpoint | Request Example | Response Example | Errors |
-|---|---|---|---|---|
-| GET | `/api/warehouses/1/map` | No body | `200 {"nodes":[],"edges":[]}` for an empty map | 401, 403, 404 |
-| POST | `/api/warehouses/2/map/import` | `WarehouseMapDTO` from Section 3 | `201 WarehouseMapDTO` containing imported nodes and edges | 400, 401, 403, 404, 409 |
-
-Example map import request:
-
-```json
-{
   "nodes": [
-    {"code":"ENTRY","type":"ENTRANCE","x":0,"y":0},
-    {"code":"S01","type":"STORAGE","x":10,"y":0},
-    {"code":"EXIT","type":"EXIT","x":20,"y":0}
+    {
+      "id": 4,
+      "code": "ENTRY",
+      "type": "ENTRANCE",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 5,
+      "code": "S1",
+      "type": "STORAGE",
+      "x": 0,
+      "y": 5
+    },
+    {
+      "id": 6,
+      "code": "EXIT",
+      "type": "EXIT",
+      "x": 0,
+      "y": 10
+    }
   ],
   "edges": [
-    {"from":"ENTRY","to":"S01","distanceM":10,"bidirectional":true},
-    {"from":"S01","to":"EXIT","distanceM":10,"bidirectional":true}
+    {
+      "fromNodeId": 4,
+      "toNodeId": 5,
+      "distanceM": 5,
+      "bidirectional": true
+    },
+    {
+      "fromNodeId": 5,
+      "toNodeId": 6,
+      "distanceM": 5,
+      "bidirectional": true
+    }
   ]
 }
 ```
 
-The successful import response returns the same graph structure with HTTP 201.
+Unlike the warehouse map import model, this response
+uses database node identifiers for navigation.
 
-### 10.4 User Management
+## 10. Picking Route Sessions
 
-| Method | Endpoint | Request Example | Response Example | Errors |
-|---|---|---|---|---|
-| GET | `/api/users` | No body | `200 [{"id":3,"username":"picker1","fullName":"Test Picker","role":"PICKER","active":true}]` | 401, 403 |
-| POST | `/api/users` | `{"username":"picker1","fullName":"Test Picker","password":"ExamplePassword123!","role":"PICKER"}` | `201 {"id":3,"username":"picker1","fullName":"Test Picker","role":"PICKER","active":true}` | 400, 401, 403, 409 |
+These operations require the PICKER role, task
+ownership and IN_PROGRESS status.
 
-Passwords are stored as BCrypt hashes and are never returned in API responses. The example password is illustrative and must not be used for real accounts.
+| Method | Endpoint | Success | Other responses |
+|---|---|---:|---|
+| GET | /api/tasks/{taskId}/route | 200 | 401, 403, 404, 409 |
+| POST | /api/tasks/{taskId}/route | 200 | 400, 401, 403, 404, 409 |
+| POST | /api/tasks/{taskId}/route/confirm | 200 | 400, 401, 403, 404, 409 |
 
-### 10.5 Product Catalog
+### Restore a Saved Route
 
-| Method | Endpoint | Request Example | Response Example | Errors |
-|---|---|---|---|---|
-| GET | `/api/catalog/products?warehouseId=1` | Query parameter `warehouseId=1` | `200 [{"id":1,"sku":"DEMO-001","name":"LED Light Bulb","weightKg":0.15,"availableQuantity":100}]` | 400, 401, 403, 404 |
+`GET /api/tasks/15/route`
 
-### 10.6 Picking Tasks
+No request body is required.
 
-The examples below use a representative task with ID `5`, warehouse ID `1`, assigned picker ID `3`, and item ID `11`.
+Returns the current task and its saved route.
 
-All successful task operations return a `TaskResponse` containing task details, timestamps and item information. Section 6 provides the complete response example.
+The route field is null if no saved route exists.
 
-| Method | Endpoint | Request Example | Response Example (selected fields) | Errors |
-|---|---|---|---|---|
-| GET | `/api/tasks` | No body | `200 [{"id":5,"status":"ASSIGNED"}]` | 401, 403 |
-| GET | `/api/tasks/my` | No body | `200 [{"id":5,"assignedPickerId":3,"status":"ASSIGNED"}]` | 401, 403 |
-| GET | `/api/tasks/5` | No body | `200 {"id":5,"status":"ASSIGNED"}` | 401, 403, 404 |
-| POST | `/api/tasks` | `{"warehouseId":1,"pickerId":3,"items":[{"productId":1,"quantity":2}]}` | `201 {"id":5,"status":"ASSIGNED"}` | 400, 401, 403, 404, 409 |
-| POST | `/api/tasks/5/assign` | `{"pickerId":3}` | `200 {"id":5,"assignedPickerId":3,"status":"ASSIGNED"}` | 400, 401, 403, 404, 409 |
-| POST | `/api/tasks/5/start` | No body | `200 {"id":5,"status":"IN_PROGRESS"}` | 401, 403, 404, 409 |
-| POST | `/api/tasks/5/items/11/collect` | `{"quantity":1}` | `200 {"id":5,"items":[{"id":11,"collectedQuantity":1}]}` | 400, 401, 403, 404, 409 |
-| POST | `/api/tasks/5/complete` | No body | `200 {"id":5,"status":"COMPLETED"}` | 401, 403, 404, 409 |
-| POST | `/api/tasks/5/cancel` | No body | `200 {"id":5,"status":"CANCELLED"}` | 401, 403, 404, 409 |
+### Prepare a Route
 
-The start, collect, and complete examples describe successive changes to the same task. Completing a task requires all requested quantities to be collected first. Cancelling a task is a separate scenario and cannot be performed after completion.
-
-### 10.7 Route Calculation
-
-| Method | Endpoint | Request Example | Response Example (selected fields) | Errors |
-|---|---|---|---|---|
-| POST | `/api/routes/calculate/5` | No body | `200 {"taskId":5,"warehouseId":1,"optimized":{"totalDistanceM":50},"sShape":{"totalDistanceM":60}}` | 400, 401, 403, 404, 409 |
-
-The full `RouteComparison` response is documented in Section 7. It contains ordered stops, total walking distance, load-distance, and graph paths for both algorithms.
-
-The example metrics are illustrative, not actual measured results. Route calculations are returned without automatically persisting new route records.
-
-### 10.8 Error Response Examples
-
-Typical application-level error:
+`POST /api/tasks/15/route`
 
 ```json
 {
-  "timestamp": "2026-11-24T12:00:00Z",
-  "status": 404,
-  "error": "Not Found",
-  "message": "Picking task not found: 999",
-  "path": "/api/tasks/999"
+  "restartAtEntrance": false
 }
 ```
 
-Validation error example:
+An existing saved route is returned without replacement.
+
+If a task has previous collection progress but no saved
+route, restartAtEntrance must confirm that the picker
+has returned to the entrance and secured collected
+products before a new route is prepared.
+
+### Confirm the Current Stop
+
+`POST /api/tasks/15/route/confirm`
 
 ```json
 {
-  "timestamp": "2026-11-24T12:00:00Z",
-  "status": 400,
-  "error": "Bad Request",
-  "message": "Request validation failed",
-  "path": "/api/users",
-  "fieldErrors": {
-    "username": "must match the required pattern"
-  }
+  "routeId": 5,
+  "stopOrder": 1
 }
 ```
 
-Common HTTP status codes:
+The backend confirms the expected stop and updates
+the collected quantity.
 
-- `200 OK` — successful request.
-- `201 Created` — resource successfully created.
-- `204 No Content` — successful deletion.
-- `400 Bad Request` — invalid request data.
-- `401 Unauthorized` — missing or invalid authentication.
-- `403 Forbidden` — insufficient permissions.
-- `404 Not Found` — requested resource does not exist.
-- `409 Conflict` — business rule or state conflict.
-- `500 Internal Server Error` — unhandled server error.
+Outdated route IDs, repeated confirmations and
+incorrect picking sequences are rejected.
 
-Authentication and authorization failures may return empty response bodies. Not all errors use the same JSON schema.
+The exit is not a product collection stop.
 
-### 10.9 Additional API Resources
+### Response Models
 
-- [OpenAPI 3.1 Specification](openapi.yaml) — complete schemas, parameters and response definitions.
-- [Integration Tutorial](INTEGRATION_TUTORIAL.md) — executable step-by-step HTTP requests.
-- [Getting Started](GETTING_STARTED.md) — application setup and authentication.
-- Swagger UI: `http://localhost:8080/swagger-ui/index.html`
+| Model | Fields |
+|---|---|
+| State | task, route |
+| SavedRoute | routeId, step, comparison, map |
+| Confirmation | task, step |
 
-All 21 API operations are listed above, with representative request and response examples. The OpenAPI specification remains the authoritative source for complete response schemas.
+The task field uses the TaskResponse model.
+
+The comparison field uses the RouteComparison model.
+
+The map field contains the warehouse navigation graph.
+
+The step field is the zero-based index of the next
+route stop. The stopOrder request field starts at 1.
+
+For saved route sessions, comparison.optimized contains
+the selected route, even when recommendedAlgorithm
+is S_SHAPE. The comparison.sShape field is null.
+
+## 11. Route Calculation and Comparison
+
+`POST /api/routes/calculate/{taskId}`
+
+No request body is required.
+
+Managers can compare picking routes. Pickers are
+restricted by task ownership and access rules.
+
+| Status | Meaning |
+|---|---|
+| 200 | Route calculation successful |
+| 400 | Invalid route calculation data |
+| 401 | Authentication required |
+| 403 | Access denied |
+| 404 | Picking task not found |
+| 409 | Warehouse or inventory conflict |
+
+The response contains route metrics and the
+recommended algorithm.
+
+Example RouteResult:
+
+```json
+{
+  "stops": [
+    {
+      "nodeId": 5,
+      "productId": 10,
+      "quantity": 2,
+      "distanceFromPreviousM": 5,
+      "carriedWeightAfterKg": 25
+    },
+    {
+      "nodeId": 6,
+      "productId": null,
+      "quantity": 0,
+      "distanceFromPreviousM": 5,
+      "carriedWeightAfterKg": 25
+    }
+  ],
+  "totalDistanceM": 10,
+  "loadDistanceKgM": 125,
+  "fullPathNodeIds": [4, 5, 6]
+}
+```
+
+The RouteComparison response contains:
+
+| Field | Description |
+|---|---|
+| taskId | Picking task identifier |
+| warehouseId | Warehouse identifier |
+| optimized | Recommended route result |
+| sShape | S-shape comparison result, when available |
+| recommendedAlgorithm | OPTIMIZED or S_SHAPE |
+
+The calculation endpoint is used for route comparison.
+It does not replace the persistent picking route session.
+
+Persistent route preparation is handled by task assignment
+and route session operations.
+
+## 12. Error Handling
+
+The API uses standard HTTP status codes.
+
+| Status | Description |
+|---|---|
+| 200 | Successful operation |
+| 201 | Resource created |
+| 204 | Successful operation without response body |
+| 400 | Invalid request or validation failure |
+| 401 | Missing or invalid authentication |
+| 403 | Insufficient permissions or CSRF rejection |
+| 404 | Resource not found |
+| 409 | Business rule or application state conflict |
+
+Application error responses use the documented
+ApiError model where applicable.
+
+Example:
+
+```json
+{
+  "timestamp": "2026-12-02T12:00:00Z",
+  "status": 409,
+  "error": "Conflict",
+  "message": "Product is used by an open picking task.",
+  "path": "/api/catalog/warehouses/1/inventory/8"
+}
+```
+
+Validation responses may also include fieldErrors.
+
+Authentication and authorization failures may return
+an empty response body.
+
+An explicit CSRF rejection is identified by the
+X-CSRF-Error response header.
+
+Clients should not automatically repeat failed
+mutations after network errors or business conflicts.
+
+## 13. Interactive API Documentation
+
+With the backend running:
+
+- [Swagger UI](http://localhost:8080/swagger-ui/index.html)
+- [OpenAPI JSON](http://localhost:8080/v3/api-docs)
+- [OpenAPI YAML](http://localhost:8080/v3/api-docs.yaml)
+
+The specification is generated from the Spring Boot
+application and maintained in the repository.
+
+## 14. Related Documentation
+
+- [OpenAPI Specification](openapi.yaml)
+- [Getting Started](GETTING_STARTED.md)
+- [Integration Tutorial](INTEGRATION_TUTORIAL.md)
+- [Request Examples](examples/)
+- [Application Architecture](../ARCHITECTURE.md)

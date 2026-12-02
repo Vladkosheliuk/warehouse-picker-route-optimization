@@ -1,0 +1,73 @@
+.layout-generator {
+    margin-top: 22px;
+}
+.layout-generator-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+.layout-generator-fields label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: #354760;
+    font-size: 13px;
+    font-weight: 700;
+}
+.layout-generator-fields input,
+.layout-generator-fields select {
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    box-sizing: border-box;
+    padding: 0 12px;
+    border: 1px solid #dce3ed;
+    border-radius: 9px;
+    background: #fafbfe;
+    color: #17263d;
+    font: inherit;
+}
+.layout-generator-fields input:focus,
+.layout-generator-fields select:focus {
+    outline: 3px solid #dbe6ff;
+    border-color: #527cf8;
+}
+.layout-generator-fields small,
+.layout-generator-summary small {
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.5;
+    font-weight: 400;
+}
+.layout-generator-summary {
+    display: grid;
+    grid-template-columns:
+            repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 24px;
+}
+.layout-generator-summary div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    background: #f8fafd;
+    border: 1px solid #e6ebf3;
+    border-radius: 10px;
+}
+.layout-generator-summary strong {
+    color: #17263d;
+    font-size: 20px;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+    .layout-generator-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 550px) {
+    .layout-generator-fields,
+    .layout-generator-summary {
+        grid-template-columns: 1fr;
+    }
+}

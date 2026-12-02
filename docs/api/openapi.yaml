@@ -8,43 +8,47 @@ info:
     identifier: LicenseRef-Proprietary
   version: 1.0.0
 servers:
-  - url: /
-    description: Current application server
+- url: /
+  description: Current application server
 security:
-  - basicAuth: []
+- basicAuth: []
+- cookieAuth: []
 tags:
-  - name: Picking Tasks
-    description: "Create, assign and process picking tasks"
-  - name: Warehouse Management
-    description: "Create, retrieve, update and delete warehouses. Requires the MANAGER role."
-  - name: Authentication
-    description: Authentication and current user information.
-  - name: Warehouse Maps
-    description: Import and retrieve warehouse graph layouts.
-  - name: Route Optimization
-    description: Calculation and comparison of warehouse picking routes
-  - name: User Management
-    description: Manage application users and picker accounts. Requires the MANAGER
-      role.
-  - name: Product Catalog
-    description: Retrieve available products and stock information by warehouse.
+- name: Picking Tasks
+  description: "Create, assign and process picking tasks"
+- name: Warehouse Management
+  description: "Create, retrieve, update and delete warehouses. Requires the MANAGER\
+    \ role."
+- name: Authentication
+  description: Authentication and current user information.
+- name: Warehouse Maps
+  description: Import and retrieve warehouse graph layouts.
+- name: Route Optimization
+  description: Calculation and comparison of warehouse picking routes
+- name: Picking Route Sessions
+  description: "Store, restore and follow warehouse picking routes."
+- name: User Management
+  description: Manage application users and picker accounts. Requires the MANAGER
+    role.
+- name: Product Catalog
+  description: Retrieve available products and stock information by warehouse.
 paths:
   /api/warehouses/{id}:
     get:
       tags:
-        - Warehouse Management
+      - Warehouse Management
       summary: Get warehouse by ID
       description: Returns warehouse details for the given ID.
       operationId: getWarehouseById
       parameters:
-        - name: id
-          in: path
-          description: Warehouse ID
-          required: true
-          schema:
-            type: integer
-            format: int64
-          example: 1
+      - name: id
+        in: path
+        description: Warehouse ID
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 1
       responses:
         "200":
           description: Warehouse found
@@ -62,21 +66,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
     put:
       tags:
-        - Warehouse Management
+      - Warehouse Management
       summary: Update a warehouse
       description: Updates the name and description of an existing warehouse.
       operationId: updateWarehouse
       parameters:
-        - name: id
-          in: path
-          description: Warehouse ID
-          required: true
-          schema:
-            type: integer
-            format: int64
-          example: 1
+      - name: id
+        in: path
+        description: Warehouse ID
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 1
       requestBody:
         content:
           application/json:
@@ -106,22 +113,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
     delete:
       tags:
-        - Warehouse Management
+      - Warehouse Management
       summary: Delete a warehouse
       description: Deletes an existing warehouse. Warehouses with dependent records
         cannot be deleted.
       operationId: deleteWarehouse
       parameters:
-        - name: id
-          in: path
-          description: Warehouse ID
-          required: true
-          schema:
-            type: integer
-            format: int64
-          example: 1
+      - name: id
+        in: path
+        description: Warehouse ID
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 1
       responses:
         "204":
           description: Warehouse deleted successfully
@@ -132,19 +143,83 @@ paths:
         "404":
           description: Warehouse not found
           content:
-            application/json:
+            '*/*':
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
           description: Warehouse contains related records
           content:
-            application/json:
+            '*/*':
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
+  /api/catalog/warehouses/{warehouseId}/inventory/{locationId}:
+    put:
+      tags:
+      - Product Catalog
+      summary: Update an inventory position (MANAGER)
+      description: Updates product information and storage position. Products used
+        in open picking tasks cannot be modified.
+      operationId: updateInventory
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: locationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddInventoryRequest"
+        required: true
+      responses:
+        "200":
+          description: Inventory position updated
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InventoryItem"
+        "400":
+          description: Invalid inventory data
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
+        "403":
+          description: Manager role required
+        "404":
+          description: Inventory position or location not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Active picking task or conflicting inventory data
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
   /api/warehouses:
     get:
       tags:
-        - Warehouse Management
+      - Warehouse Management
       summary: Get all warehouses
       description: Returns all configured warehouses.
       operationId: getAllWarehouses
@@ -161,9 +236,12 @@ paths:
           description: Authentication required
         "403":
           description: Manager role required
+      security:
+      - basicAuth: []
+      - cookieAuth: []
     post:
       tags:
-        - Warehouse Management
+      - Warehouse Management
       summary: Create a warehouse
       description: Creates a warehouse with a name and an optional description.
       operationId: createWarehouse
@@ -190,21 +268,25 @@ paths:
           description: Authentication required
         "403":
           description: Manager role required
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
   /api/warehouses/{warehouseId}/map/import:
     post:
       tags:
-        - Warehouse Maps
+      - Warehouse Maps
       summary: Import a warehouse map
       description: Imports a validated map into an empty warehouse. Requires the MANAGER
         role.
       operationId: importMap
       parameters:
-        - name: warehouseId
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
       requestBody:
         content:
           application/json:
@@ -240,10 +322,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
   /api/users:
     get:
       tags:
-        - User Management
+      - User Management
       summary: List all users
       description: Returns registered application users without exposing password
         hashes. Requires the MANAGER role.
@@ -262,9 +348,12 @@ paths:
         "403":
           description: The authenticated user does not have permission to perform
             this operation.
+      security:
+      - basicAuth: []
+      - cookieAuth: []
     post:
       tags:
-        - User Management
+      - User Management
       summary: Create a user account
       description: "Creates a MANAGER or PICKER account. Validates the username, full\
         \ name, password and role. Requires the MANAGER role."
@@ -299,10 +388,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
   /api/tasks:
     get:
       tags:
-        - Picking Tasks
+      - Picking Tasks
       summary: List all tasks (MANAGER)
       operationId: getAll
       responses:
@@ -319,10 +412,24 @@ paths:
         "403":
           description: The authenticated user does not have permission to perform
             this operation.
+      security:
+      - basicAuth: []
+      - cookieAuth: []
     post:
       tags:
-        - Picking Tasks
-      summary: Create and assign a task (MANAGER)
+      - Picking Tasks
+      summary: Create and assign a picking task (MANAGER)
+      description: |
+        Creates a picking task for the selected warehouse,
+        products, quantities and active picker.
+
+        Validates product availability and prepares
+        the recommended picking route.
+
+        Task creation and route preparation are performed
+        within the same transaction.
+
+        If route preparation fails, the task is not saved.
       operationId: create
       requestBody:
         content:
@@ -343,36 +450,229 @@ paths:
           description: The authenticated user does not have permission to perform
             this operation.
         "400":
-          description: Invalid task data or duplicate product
+          description: "Invalid task data, duplicate product or invalid route data"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "404":
-          description: Warehouse, picker or product not found
+          description: "Warehouse, picker or product not found"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: Insufficient product stock
+          description: Insufficient product stock or route preparation conflict
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
+  /api/tasks/{taskId}/route:
+    get:
+      tags:
+      - Picking Route Sessions
+      summary: Restore a saved picking route
+      description: |
+        Returns the current task, saved route, warehouse map
+        and picking progress.
+
+        Requires the PICKER role and ownership of the task.
+        The task must have IN_PROGRESS status.
+
+        If no route has been saved, the route field is null.
+      operationId: restore
+      parameters:
+      - name: taskId
+        in: path
+        description: Picking task ID
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 15
+      responses:
+        "200":
+          description: Current picking state retrieved
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/State"
+        "401":
+          description: Authentication required
+        "403":
+          description: Picker role or task ownership required
+        "404":
+          description: Picking task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: |
+            Invalid task status, inconsistent saved progress
+            or changed warehouse paths.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+    post:
+      tags:
+      - Picking Route Sessions
+      summary: Prepare a picking route
+      description: |
+        Returns the existing saved route when available.
+
+        If no saved route exists, calculates and stores
+        a route for the remaining products.
+
+        Requires the PICKER role, task ownership
+        and IN_PROGRESS status.
+
+        For a task with previously collected products,
+        restartAtEntrance confirms that the picker has
+        returned to the entrance and secured those products.
+
+        An existing saved route is not replaced.
+      operationId: build
+      parameters:
+      - name: taskId
+        in: path
+        description: Picking task ID
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 15
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuildRequest"
+        required: true
+      responses:
+        "200":
+          description: Picking route prepared or restored
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/State"
+        "400":
+          description: Invalid request or route calculation data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
+        "403":
+          description: |
+            Insufficient permissions or invalid CSRF token.
+        "404":
+          description: Picking task or required data not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: |
+            Invalid task status, no remaining products,
+            missing entrance confirmation or route conflict.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
+  /api/tasks/{taskId}/route/confirm:
+    post:
+      tags:
+      - Picking Route Sessions
+      summary: Confirm the current picking stop
+      description: |
+        Records the quantity collected at the expected
+        picking stop and advances the picking progress.
+
+        Requires the PICKER role, task ownership
+        and IN_PROGRESS status.
+
+        Repeated confirmations, outdated route IDs
+        and incorrect stop orders are rejected.
+
+        The final exit is not a product collection stop.
+      operationId: confirm
+      parameters:
+      - name: taskId
+        in: path
+        description: Picking task ID
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 15
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmRequest"
+        required: true
+      responses:
+        "200":
+          description: Picking stop confirmed
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Confirmation"
+        "400":
+          description: Invalid route ID or stop order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
+        "403":
+          description: |
+            Insufficient permissions or invalid CSRF token.
+        "404":
+          description: Picking task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: |
+            Saved route changed, stop already confirmed,
+            incorrect picking sequence or inconsistent progress.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
   /api/tasks/{id}/start:
     post:
       tags:
-        - Picking Tasks
+      - Picking Tasks
       summary: Start my assigned task (PICKER)
       operationId: start
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
       responses:
         "200":
           description: OK
@@ -397,25 +697,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
   /api/tasks/{id}/items/{itemId}/collect:
     post:
       tags:
-        - Picking Tasks
+      - Picking Tasks
       summary: Mark collected product quantity (PICKER)
       operationId: collect
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
-        - name: itemId
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
       requestBody:
         content:
           application/json:
@@ -447,24 +751,28 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: Invalid task state or collected quantity exceeds required quantity
+          description: "Invalid task state, excessive quantity or saved route conflict"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
   /api/tasks/{id}/complete:
     post:
       tags:
-        - Picking Tasks
+      - Picking Tasks
       summary: Complete picking task (PICKER)
       operationId: complete
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
       responses:
         "200":
           description: OK
@@ -489,19 +797,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
   /api/tasks/{id}/cancel:
     post:
       tags:
-        - Picking Tasks
+      - Picking Tasks
       summary: Cancel picking task (MANAGER)
       operationId: cancel
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
       responses:
         "200":
           description: OK
@@ -526,19 +838,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
   /api/tasks/{id}/assign:
     post:
       tags:
-        - Picking Tasks
-      summary: Assign or reassign a task (MANAGER)
+      - Picking Tasks
+      summary: Assign or reassign a picking task (MANAGER)
+      description: |
+        Assigns a new or previously assigned task
+        to an active picker.
+
+        Prepares the recommended picking route
+        or restores the existing saved route.
+
+        Assignment and route preparation are performed
+        within the same transaction.
       operationId: assign
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
       requestBody:
         content:
           application/json:
@@ -558,7 +883,7 @@ paths:
           description: The authenticated user does not have permission to perform
             this operation.
         "400":
-          description: Invalid picker data or selected user is not an active picker
+          description: Invalid picker or route calculation data
           content:
             application/json:
               schema:
@@ -570,15 +895,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "409":
-          description: Only new or assigned tasks can be assigned
+          description: Invalid task status or route preparation conflict
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
   /api/routes/calculate/{taskId}:
     post:
       tags:
-        - Route Optimization
+      - Route Optimization
       summary: Calculate and compare picking routes
       description: |
         Calculates two routes for an existing picking task.
@@ -597,12 +926,12 @@ paths:
         them to the database.
       operationId: calculateRoutes
       parameters:
-        - name: taskId
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
       responses:
         "200":
           description: Both routes calculated successfully
@@ -630,7 +959,7 @@ paths:
                 Task not found:
                   description: Task not found
                   value:
-                    timestamp: "2026-11-23T00:00:00+02:00"
+                    timestamp: 2026-11-23T00:00:00+02:00
                     status: 404
                     error: Not Found
                     message: "Picking task not found: 999999999"
@@ -641,21 +970,211 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
+  /api/catalog/warehouses/{warehouseId}/inventory:
+    get:
+      tags:
+      - Product Catalog
+      summary: List warehouse inventory (MANAGER)
+      description: "Returns one row per product and storage location, including zero\
+        \ stock."
+      operationId: getInventory
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Inventory retrieved
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InventoryItem"
+        "401":
+          description: Authentication required
+        "403":
+          description: Manager role required
+        "404":
+          description: Warehouse not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+    post:
+      tags:
+      - Product Catalog
+      summary: Add product to warehouse inventory (MANAGER)
+      description: Creates a product or reuses a matching SKU and assigns it to a
+        new STORAGE location. Does not overwrite existing product data or stock.
+      operationId: addInventory
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddInventoryRequest"
+        required: true
+      responses:
+        "201":
+          description: Inventory location created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InventoryItem"
+        "400":
+          description: Invalid product or storage location data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
+        "403":
+          description: Manager role required
+        "404":
+          description: Warehouse or storage location not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Conflicting SKU or existing inventory location
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
+  /api/catalog/warehouses/{warehouseId}/inventory/import:
+    post:
+      tags:
+      - Product Catalog
+      summary: Import warehouse inventory (MANAGER)
+      description: "Adds 1–200 inventory positions atomically. If any item fails,\
+        \ none are saved. Existing stock is not overwritten."
+      operationId: importInventory
+      parameters:
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportInventoryRequest"
+        required: true
+      responses:
+        "201":
+          description: All positions created
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InventoryItem"
+        "400":
+          description: Invalid inventory data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
+        "403":
+          description: Manager role required
+        "404":
+          description: Warehouse or storage location not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Conflicting SKU or existing inventory location
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+        csrfToken: []
+  /api/auth/logout:
+    post:
+      tags:
+      - Authentication
+      summary: Revoke the browser access token and clear its cookie
+      operationId: logout
+      responses:
+        "204":
+          description: Token revoked and cookie removed
+        "401":
+          description: Authentication required
+        "403":
+          description: Missing or invalid CSRF token
+      security:
+      - cookieAuth: []
+        csrfToken: []
+  /api/auth/login:
+    post:
+      tags:
+      - Authentication
+      summary: Sign in and issue an HttpOnly JWT cookie
+      description: Requires the CSRF cookie and header from GET /api/auth/csrf.
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "204":
+          description: Authenticated; JWT cookie issued
+        "400":
+          description: Invalid login request
+        "401":
+          description: Invalid credentials
+        "403":
+          description: Missing or invalid CSRF token
+      security:
+      - csrfToken: []
   /api/warehouses/{warehouseId}/map:
     get:
       tags:
-        - Warehouse Maps
+      - Warehouse Maps
       summary: Get a warehouse map
       description: Returns the stored nodes and edges as JSON. Requires the MANAGER
         role.
       operationId: getMap
       parameters:
-        - name: warehouseId
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+      - name: warehouseId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
       responses:
         "200":
           description: Warehouse map retrieved
@@ -673,19 +1192,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+  /api/tasks/{taskId}/map:
+    get:
+      tags:
+      - Picking Navigation
+      summary: Get the warehouse map for a picking task
+      description: Returns a warehouse graph with database node IDs. Pickers can access
+        their own active tasks only.
+      operationId: getTaskMap
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TaskMapResponse"
+        "401":
+          description: Authentication is required or credentials are invalid.
+        "403":
+          description: The authenticated user does not have permission to perform
+            this operation.
+      security:
+      - basicAuth: []
+      - cookieAuth: []
   /api/tasks/{id}:
     get:
       tags:
-        - Picking Tasks
+      - Picking Tasks
       summary: Get task details
       operationId: getById
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
       responses:
         "200":
           description: OK
@@ -704,10 +1256,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
   /api/tasks/my:
     get:
       tags:
-        - Picking Tasks
+      - Picking Tasks
       summary: List my assigned tasks (PICKER)
       operationId: getMine
       responses:
@@ -724,19 +1279,22 @@ paths:
         "403":
           description: The authenticated user does not have permission to perform
             this operation.
+      security:
+      - basicAuth: []
+      - cookieAuth: []
   /api/catalog/products:
     get:
       tags:
-        - Product Catalog
+      - Product Catalog
       summary: List available products in a warehouse (MANAGER)
       operationId: getProducts
       parameters:
-        - name: warehouseId
-          in: query
-          required: true
-          schema:
-            type: integer
-            format: int64
+      - name: warehouseId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
       responses:
         "200":
           description: OK
@@ -759,13 +1317,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+      security:
+      - basicAuth: []
+      - cookieAuth: []
   /api/auth/me:
     get:
       tags:
-        - Authentication
+      - Authentication
       summary: Get current authenticated user
-      description: Returns the username and application role of the authenticated
-        user. Requires HTTP Basic authentication.
+      description: Returns username and role from a valid JWT cookie or HTTP Basic
+        authentication.
       operationId: getCurrentUser
       responses:
         "200":
@@ -779,6 +1340,37 @@ paths:
         "403":
           description: The authenticated user does not have permission to perform
             this operation.
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+  /api/auth/csrf:
+    get:
+      tags:
+      - Authentication
+      summary: Get a CSRF token for browser requests
+      description: |
+        Returns a CSRF token and its header name.
+
+        The browser must retain the corresponding CSRF cookie
+        and include the returned token in subsequent requests
+        that modify application data.
+
+        Authentication is not required.
+        No query parameters are needed.
+      operationId: getCsrf
+      responses:
+        "200":
+          description: CSRF token retrieved
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CsrfResponse"
+        "401":
+          description: Authentication is required or credentials are invalid.
+        "403":
+          description: The authenticated user does not have permission to perform
+            this operation.
+      security: []
 components:
   schemas:
     WarehouseDTO:
@@ -790,14 +1382,13 @@ components:
         name:
           type: string
           maxLength: 150
-          minLength: 1
-          description: Warehouse name must contain at least one letter or digit.
+          minLength: 0
         description:
           type: string
           maxLength: 1000
           minLength: 0
       required:
-        - name
+      - name
     ApiError:
       type: object
       description: Standard API error response
@@ -816,9 +1407,60 @@ components:
           type: string
         fieldErrors:
           type: object
-          description: Field-specific validation errors, when applicable
           additionalProperties:
             type: string
+          description: "Field-specific validation errors, when applicable"
+    AddInventoryRequest:
+      type: object
+      properties:
+        sku:
+          type: string
+          maxLength: 50
+          minLength: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+        weightKg:
+          type: number
+          minimum: 0.001
+        locationCode:
+          type: string
+          maxLength: 50
+          minLength: 0
+        quantity:
+          type: integer
+          format: int32
+          minimum: 0
+      required:
+      - locationCode
+      - name
+      - quantity
+      - sku
+      - weightKg
+    InventoryItem:
+      type: object
+      properties:
+        locationId:
+          type: integer
+          format: int64
+        productId:
+          type: integer
+          format: int64
+        sku:
+          type: string
+        name:
+          type: string
+        weightKg:
+          type: number
+        nodeId:
+          type: integer
+          format: int64
+        locationCode:
+          type: string
+        quantity:
+          type: integer
+          format: int32
     EdgeDTO:
       type: object
       properties:
@@ -834,10 +1476,10 @@ components:
         bidirectional:
           type: boolean
       required:
-        - bidirectional
-        - distanceM
-        - from
-        - to
+      - bidirectional
+      - distanceM
+      - from
+      - to
     NodeDTO:
       type: object
       properties:
@@ -848,19 +1490,19 @@ components:
         type:
           type: string
           enum:
-            - ENTRANCE
-            - EXIT
-            - INTERSECTION
-            - STORAGE
+          - ENTRANCE
+          - EXIT
+          - INTERSECTION
+          - STORAGE
         x:
           type: number
         "y":
           type: number
       required:
-        - code
-        - type
-        - x
-        - "y"
+      - code
+      - type
+      - x
+      - "y"
     WarehouseMapDTO:
       type: object
       properties:
@@ -877,8 +1519,8 @@ components:
           maxItems: 5000
           minItems: 1
       required:
-        - edges
-        - nodes
+      - edges
+      - nodes
     CreateUserRequest:
       type: object
       properties:
@@ -897,13 +1539,13 @@ components:
         role:
           type: string
           enum:
-            - MANAGER
-            - PICKER
+          - MANAGER
+          - PICKER
       required:
-        - fullName
-        - password
-        - role
-        - username
+      - fullName
+      - password
+      - role
+      - username
     UserResponse:
       type: object
       properties:
@@ -935,9 +1577,9 @@ components:
             $ref: "#/components/schemas/ItemRequest"
           minItems: 1
       required:
-        - items
-        - pickerId
-        - warehouseId
+      - items
+      - pickerId
+      - warehouseId
     ItemRequest:
       type: object
       properties:
@@ -950,8 +1592,8 @@ components:
           format: int32
           exclusiveMinimum: 0
       required:
-        - productId
-        - quantity
+      - productId
+      - quantity
     ItemResponse:
       type: object
       properties:
@@ -1002,24 +1644,60 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ItemResponse"
-    CollectRequest:
+    BuildRequest:
       type: object
       properties:
-        quantity:
-          type: integer
-          format: int32
-          exclusiveMinimum: 0
-      required:
-        - quantity
-    AssignRequest:
+        restartAtEntrance:
+          type: boolean
+          default: false
+          description: |
+            Confirms a return to the warehouse entrance
+            before creating a route for remaining products.
+          example: false
+    MapEdge:
       type: object
       properties:
-        pickerId:
+        fromNodeId:
           type: integer
           format: int64
-          exclusiveMinimum: 0
-      required:
-        - pickerId
+        toNodeId:
+          type: integer
+          format: int64
+        distanceM:
+          type: number
+        bidirectional:
+          type: boolean
+    MapNode:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        type:
+          type: string
+        x:
+          type: number
+        "y":
+          type: number
+    PickingMap:
+      type: object
+      properties:
+        taskId:
+          type: integer
+          format: int64
+        warehouseId:
+          type: integer
+          format: int64
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/MapNode"
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/MapEdge"
     RouteComparison:
       type: object
       properties:
@@ -1033,6 +1711,11 @@ components:
           $ref: "#/components/schemas/RouteResult"
         sShape:
           $ref: "#/components/schemas/RouteResult"
+        recommendedAlgorithm:
+          type: string
+          enum:
+          - OPTIMIZED
+          - S_SHAPE
     RouteResult:
       type: object
       properties:
@@ -1065,6 +1748,127 @@ components:
           type: number
         carriedWeightAfterKg:
           type: number
+    SavedRoute:
+      type: object
+      properties:
+        routeId:
+          type: integer
+          format: int64
+          description: Persistent route ID
+          example: 5
+        step:
+          type: integer
+          format: int32
+          description: Zero-based index of the next route stop
+          example: 0
+        comparison:
+          $ref: "#/components/schemas/RouteComparison"
+          description: |
+            Saved route information. The optimized field contains
+            the selected route. The recommendedAlgorithm field
+            identifies the selected strategy. The sShape field
+            is null for a saved route session.
+        map:
+          $ref: "#/components/schemas/PickingMap"
+          description: Warehouse navigation graph
+    State:
+      type: object
+      properties:
+        task:
+          $ref: "#/components/schemas/TaskResponse"
+          description: Current task and collected quantities
+        route:
+          $ref: "#/components/schemas/SavedRoute"
+          description: "Saved route, or null if no route exists"
+    ConfirmRequest:
+      type: object
+      properties:
+        routeId:
+          type: integer
+          format: int64
+          description: Current saved route ID
+          example: 5
+          exclusiveMinimum: 0
+        stopOrder:
+          type: integer
+          format: int32
+          description: "Expected picking stop number, starting at 1"
+          example: 1
+          exclusiveMinimum: 0
+      required:
+      - routeId
+      - stopOrder
+    Confirmation:
+      type: object
+      properties:
+        task:
+          $ref: "#/components/schemas/TaskResponse"
+          description: Task with updated collection progress
+        step:
+          type: integer
+          format: int32
+          description: Zero-based index of the next route stop
+          example: 1
+    CollectRequest:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          format: int32
+          exclusiveMinimum: 0
+      required:
+      - quantity
+    AssignRequest:
+      type: object
+      properties:
+        pickerId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      required:
+      - pickerId
+    ImportInventoryRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AddInventoryRequest"
+          maxItems: 200
+          minItems: 1
+      required:
+      - items
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          maxLength: 255
+          minLength: 0
+        password:
+          type: string
+          maxLength: 255
+          minLength: 0
+      required:
+      - password
+      - username
+    TaskMapResponse:
+      type: object
+      properties:
+        taskId:
+          type: integer
+          format: int64
+        warehouseId:
+          type: integer
+          format: int64
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/MapNode"
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/MapEdge"
     ProductOption:
       type: object
       properties:
@@ -1087,7 +1891,26 @@ components:
           type: string
         role:
           type: string
+    CsrfResponse:
+      type: object
+      properties:
+        headerName:
+          type: string
+        token:
+          type: string
   securitySchemes:
     basicAuth:
       type: http
       scheme: basic
+    cookieAuth:
+      type: apiKey
+      description: JWT stored in an HttpOnly authentication cookie. Issued after successful
+        browser login.
+      name: PICKER_ACCESS
+      in: cookie
+    csrfToken:
+      type: apiKey
+      description: CSRF token obtained from GET /api/auth/csrf. The corresponding
+        CSRF cookie must also be present.
+      name: X-XSRF-TOKEN
+      in: header

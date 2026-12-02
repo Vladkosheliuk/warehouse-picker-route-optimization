@@ -2,366 +2,333 @@
 
 ## 1. Overview
 
-The Warehouse Picker Route Optimization Platform uses automated testing to verify the functionality of its React frontend.
+Frontend testing verifies the behavior of the React
+application, including user interactions, form validation,
+API communication and role-specific workflows.
 
-The testing strategy includes:
-
-- Component tests using Vitest and React Testing Library.
-- End-to-end tests using Playwright and Chromium.
-- TypeScript validation and production builds using Vite.
-- Continuous integration using GitHub Actions.
-
-The tests cover dashboard functionality, warehouse map interaction, authentication, role-based navigation, and picking route calculation.
+The testing approach combines component tests,
+utility tests, API-client tests, end-to-end tests
+and manual browser verification.
 
 ## 2. Testing Technologies
 
 | Technology | Purpose |
 |---|---|
-| Vitest | Component test execution |
-| React Testing Library | React component rendering and interaction |
-| jsdom | Browser-like environment for component tests |
-| Playwright | End-to-end browser automation |
-| Chromium | Browser used for E2E verification |
+| Vitest | Automated frontend testing |
+| React Testing Library | Component and interaction testing |
+| jsdom | Browser-like test environment |
+| V8 Coverage | Source code coverage measurement |
+| Playwright | End-to-end browser testing |
 | TypeScript | Static type checking |
-| Vite | Production build validation |
-| GitHub Actions | Automated testing and build verification |
+| Vite | Production build verification |
 
 ## 3. Test Organization
 
-The frontend tests are organized into separate directories.
+Frontend automated tests are located in:
 
-```text
-frontend/
-├── src/
-│   └── test/
-│       ├── setup.ts
-│       ├── ManagerDashboard.test.tsx
-│       ├── PickerDashboard.test.tsx
-│       └── InteractiveWarehouseMap.test.tsx
-├── e2e/
-│   └── warehouse-workflows.spec.ts
-├── vitest.config.ts
-├── playwright.config.ts
-└── package.json
-```
+`frontend/src/test/`
 
-Component tests are located in `src/test/`.
+End-to-end tests are located in:
 
-End-to-end tests are located in `e2e/`.
+`frontend/e2e/`
 
-## 4. Component Testing
+Component tests use mocked API responses where necessary
+to verify frontend behavior independently of the backend.
 
-Three key React components are covered by automated tests.
+End-to-end tests verify selected workflows through a
+running application.
 
-### 4.1 ManagerDashboard
+## 4. Automated Test Results
 
-**Test file:** `frontend/src/test/ManagerDashboard.test.tsx`
+Verification date: December 2, 2026.
 
-| Test | Expected Result |
-|---|---|
-| Displays the manager workspace | The manager dashboard and management sections are rendered |
-| Opens warehouse management | Clicking the warehouse management button triggers the corresponding navigation callback |
+| Test File | Tests |
+|---|---:|
+| routeKpi.test.ts | 5 |
+| jwtAuth.test.ts | 7 |
+| clientCsrf.test.ts | 5 |
+| inventoryCsv.test.ts | 8 |
+| generateWarehouseLayout.test.ts | 12 |
+| InteractiveWarehouseMap.test.tsx | 3 |
+| PickerWorkspaceRecovery.test.tsx | 3 |
+| LoginPage.test.tsx | 12 |
+| PickerDashboard.test.tsx | 7 |
+| ManagerDashboard.test.tsx | 12 |
+| ProductsInventoryPage.test.tsx | 13 |
+| WarehousesPage.test.tsx | 27 |
+| WarehouseMapsPage.test.tsx | 32 |
+| **Total** | **146** |
 
-**Result:** 2 tests passed.
+| Metric | Result |
+|---|---:|
+| Test files passed | 13 / 13 |
+| Tests passed | 146 / 146 |
+| Failed tests | 0 |
 
-### 4.2 PickerDashboard
+## 5. Tested Functionality
 
-**Test file:** `frontend/src/test/PickerDashboard.test.tsx`
+### Authentication and Security
 
-| Test | Expected Result |
-|---|---|
-| Displays the picker workspace | The picker dashboard displays the authenticated employee's username |
-| Updates the authenticated username | The component displays the updated username after receiving new properties |
+Authentication tests verify:
 
-**Result:** 2 tests passed.
+- Login using JSON credentials.
+- Restoration of browser sessions.
+- HttpOnly JWT cookie authentication workflow.
+- CSRF token retrieval and refresh.
+- A single retry after an explicit CSRF rejection.
+- Handling of unauthorized responses.
+- Logout and session cleanup.
+- Explicit HTTP Basic API-client compatibility.
 
-### 4.3 InteractiveWarehouseMap
+### Warehouse Management
 
-**Test file:** `frontend/src/test/InteractiveWarehouseMap.test.tsx`
+Warehouse tests verify:
 
-| Test | Expected Result |
-|---|---|
-| Renders the warehouse graph | The map is rendered with its initial zoom level |
-| Zooms into the warehouse map | Clicking the zoom-in button increases the zoom level |
-| Finds a storage node | Searching for a node displays its identifier and storage type |
+- Loading warehouse information.
+- Creating and editing warehouses.
+- Input validation.
+- Warehouse deletion.
+- Graph loading and interaction.
+- Warehouse layout generation.
+- Map validation and error handling.
 
-**Result:** 3 tests passed.
+### Product and Inventory Management
 
-### 4.4 Component Test Results
+Inventory tests verify:
 
-| Component | Tests | Passed | Failed |
+- Loading and filtering products.
+- Creating inventory positions.
+- Editing product information and storage positions.
+- Cancelling product edits.
+- Prevention of duplicate storage positions.
+- Handling conflicts with active picking tasks.
+- CSV parsing, validation and import preview.
+- Refreshing inventory after successful operations.
+
+### Picking Workflows
+
+Picker component tests verify the display of assigned
+tasks and restoration of saved route progress.
+
+Manager dashboard tests verify navigation and
+role-specific application views.
+
+### Utility Functions
+
+Utility tests cover warehouse layout generation,
+CSV parsing and route KPI calculations.
+
+## 6. Frontend Code Coverage
+
+Frontend coverage is measured using the V8 coverage
+provider for Vitest.
+
+The full-source coverage command includes TypeScript
+and TSX files under the frontend src directory.
+
+Test files and TypeScript declaration files are excluded.
+
+### Verified Coverage Results
+
+| Metric | Coverage |
+|---|---:|
+| Statements | 54.42% |
+| Branches | 49.49% |
+| Functions | 49.23% |
+| Lines | 55.41% |
+
+These values include source files that are not directly
+executed by the component and utility tests.
+
+### Selected Module Coverage
+
+| Module | Statements | Branches | Lines |
 |---|---:|---:|---:|
-| ManagerDashboard | 2 | 2 | 0 |
-| PickerDashboard | 2 | 2 | 0 |
-| InteractiveWarehouseMap | 3 | 3 | 0 |
-| **Total** | **7** | **7** | **0** |
+| client.ts | 91.13% | 86.36% | 91.13% |
+| auth.ts | 81.25% | 37.50% | 81.25% |
+| LoginPage.tsx | 97.36% | 89.65% | 100% |
+| ManagerDashboard.tsx | 92.50% | 78.78% | 92.10% |
+| PickerDashboard.tsx | 93.33% | 83.33% | 98.30% |
+| PickerWorkspace.tsx | 59.91% | 62.44% | 60.27% |
+| ProductsInventoryPage.tsx | 87.11% | 79.85% | 87.30% |
+| WarehousesPage.tsx | 97.08% | 88.23% | 99.23% |
+| WarehouseMapsPage.tsx | 88.18% | 84.58% | 89.52% |
+| routeKpi.ts | 100% | 100% | 100% |
 
-The latest local execution completed successfully.
+Several application pages and API modules are not
+directly covered by the Vitest suite.
 
-```text
-Test Files  3 passed (3)
-Tests       7 passed (7)
-```
+These include the route planner, picking task management,
+completed orders and user management pages.
 
-## 5. End-to-End Testing
+Selected workflows involving these pages are verified
+through end-to-end tests and manual testing.
 
-End-to-end tests verify complete user workflows in a real Chromium browser.
+Playwright and manual test results are not included
+in the V8 coverage percentages.
 
-**Test file:** `frontend/e2e/warehouse-workflows.spec.ts`
+## 7. End-to-End Testing
 
-### 5.1 Manager Workflow
+Playwright is used to verify application behavior
+in a real browser environment.
 
-**Scenario:** Manager can access picking tasks and calculate a route.
+The current automated scenarios are:
 
-Test sequence:
+| Scenario | Result |
+|---|---|
+| Picker JWT session survives reload and is revoked on logout | Passed |
+| Manager can access tasks and calculate a route | Passed |
+| Picker can access assigned tasks without manager controls | Passed |
 
-1. Open the frontend application.
-2. Enter valid manager credentials.
-3. Authenticate through the backend API.
-4. Verify that manager navigation is available.
-5. Open the Picking Tasks page.
-6. Open the Route Planner.
-7. Select an existing picking order.
-8. Calculate the picking route.
-9. Verify that the route comparison is displayed.
+Verified result:
 
-**Expected result:** The manager can access the required pages and obtain route calculation results.
+- Browser: Chromium.
+- Tests: 3.
+- Passed: 3.
+- Failed: 0.
+- Total execution time: 11.6 seconds.
 
-**Actual result:** Passed.
+Verification date: December 2, 2026.
 
-### 5.2 Picker Workflow
+## 8. Manual Browser Verification
 
-**Scenario:** Picker can access assigned tasks without manager controls.
+The application was manually verified using Google Chrome
+and Microsoft Edge.
 
-Test sequence:
+The checked workflows included:
 
-1. Open the frontend application.
-2. Enter valid picker credentials.
-3. Authenticate through the backend API.
-4. Verify that manager-only navigation is unavailable.
-5. Open My Picking Tasks.
-6. Verify that the picker workspace is accessible.
+- Authentication and role-specific navigation.
+- Product creation and editing.
+- Protection of products used in active tasks.
+- Picking task creation and assignment.
+- Route comparison and KPI visualization.
+- Interactive picking route navigation.
+- Collection progress restoration after page reload.
+- Task completion.
+- Data persistence after backend restart.
+- Creation and authentication of picker accounts.
 
-**Expected result:** The picker can access their workspace without seeing manager-only navigation options.
+Manual functional verification does not replace
+automated testing or formal usability evaluation.
 
-**Actual result:** Passed.
+## 9. Running Frontend Tests
 
-### 5.3 End-to-End Test Results
+### Install Dependencies
 
-| Scenario | Browser | Result |
-|---|---|---|
-| Manager authentication, picking tasks and route calculation | Chromium | Passed |
-| Picker authentication and role-specific navigation | Chromium | Passed |
-| **Total** | | **2 passed** |
+From the repository root:
 
-Latest verified local execution:
-
-```text
-Running 2 tests using 1 worker
-
-ok 1 - manager can access tasks and calculate a route
-ok 2 - picker can access assigned tasks without manager controls
-
-2 passed (16.9s)
-```
-
-These tests verify frontend workflows. Backend authorization is tested separately because hidden navigation controls do not provide API-level access protection.
-
-## 6. Running Component Tests
-
-### Prerequisites
-
-- Node.js compatible with Vite 8.
-- npm.
-- Installed frontend dependencies.
-
-From the project root:
-
-```bash
+```powershell
 cd frontend
 npm ci
 ```
 
-Execute the component tests:
+### Run Automated Tests
 
-```bash
+```powershell
 npm run test
 ```
 
-Vitest runs the component tests and reports the number of passed and failed test cases.
+### Generate Code Coverage
 
-## 7. Running End-to-End Tests
+```powershell
+npm run test -- --coverage --coverage.include="src/**/*.{ts,tsx}" --coverage.exclude="src/test/**" --coverage.exclude="**/*.d.ts"
+```
 
-The end-to-end tests require:
+The V8 coverage provider must be installed with a
+version compatible with the project's Vitest version.
 
-- A running Spring Boot backend on port `8080`.
-- A frontend development server, started automatically by Playwright when required.
-- A configured PostgreSQL database.
-- Active manager and picker test accounts.
-- An existing picking task with available warehouse inventory.
+The generated coverage report is located in:
 
-Install the Chromium browser:
+`frontend/coverage/`
 
-```bash
+### Run End-to-End Tests
+
+The backend, database and frontend must be configured
+for the Playwright test environment.
+
+Install the Chromium browser required by Playwright:
+
+```powershell
 npx playwright install chromium
 ```
 
-Configure the following environment variables:
+Configure the following environment variables
+using existing test accounts:
 
-| Environment Variable | Description |
+| Variable | Description |
 |---|---|
-| `E2E_MANAGER_USERNAME` | Manager test account username |
-| `E2E_MANAGER_PASSWORD` | Manager test account password |
-| `E2E_PICKER_USERNAME` | Picker test account username |
-| `E2E_PICKER_PASSWORD` | Picker test account password |
+| E2E_MANAGER_USERNAME | Test manager username |
+| E2E_MANAGER_PASSWORD | Test manager password |
+| E2E_PICKER_USERNAME | Test picker username |
+| E2E_PICKER_PASSWORD | Test picker password |
 
-Run the tests:
+The test database must contain a warehouse,
+product inventory and a suitable picking task.
 
-```bash
+The backend must be running on port 8080.
+
+Playwright starts or reuses the frontend
+development server on port 5173.
+
+```powershell
 npm run test:e2e
 ```
 
-Playwright starts Chromium, performs the configured workflows, and generates test results.
+To open the HTML report:
 
-### Viewing the Playwright Report
-
-```bash
+```powershell
 npx playwright show-report
 ```
 
-The HTML report provides execution results and debugging information for unsuccessful scenarios.
+Dedicated test accounts and suitable test data are
+required. Production accounts should not be used.
 
-Test-account passwords must not be stored in repository files.
+## 10. Production Build
 
-## 8. Production Build Verification
+The frontend production build includes TypeScript
+compilation and Vite bundling.
 
-The frontend production build includes TypeScript validation and Vite bundling.
-
-Run:
-
-```bash
+```powershell
 npm run build
 ```
 
-The command executes:
+The output is generated in:
 
-```text
-tsc -b && vite build
-```
+`frontend/dist/`
 
-A successful build confirms that the frontend passes TypeScript compilation and that production assets can be generated.
+The production build was successfully verified on
+December 2, 2026.
 
-The output is stored in:
+## 11. Continuous Integration
 
-```text
-frontend/dist/
-```
-
-**Latest local result:** Successful.
-
-## 9. Continuous Integration
-
-The frontend CI workflow is defined in:
+Frontend tests and production build verification
+are configured in:
 
 `.github/workflows/frontend-ci.yml`
 
-The workflow is configured to perform the following operations:
+Browser-based tests are configured in:
 
-```mermaid
-flowchart TD
-    A[Push or Pull Request] --> B[Checkout Repository]
-    B --> C[Configure Node.js]
-    C --> D[Install Dependencies]
-    D --> E[Run Vitest Tests]
-    E --> F{Tests Passed?}
-    F -- No --> G[Fail Workflow]
-    F -- Yes --> H[TypeScript and Vite Build]
-    H --> I{Build Successful?}
-    I -- No --> G
-    I -- Yes --> J[Upload Production Build Artifact]
-    J --> K[Workflow Completed]
-```
+`.github/workflows/playwright-e2e.yml`
 
-### CI Checks
+The workflow configurations support reproducible
+verification of the frontend source code.
 
-| Check | Command |
-|---|---|
-| Install dependencies | `npm ci` |
-| Component tests | `npm run test` |
-| Production build | `npm run build` |
+## 12. Limitations
 
-Playwright E2E tests are configured in the dedicated
-GitHub Actions workflow `.github/workflows/playwright-e2e.yml`.
+The current frontend test suite focuses on the main
+application workflows and frequently used components.
 
-The workflow uses a temporary PostgreSQL 17 database,
-starts the Spring Boot backend, and executes the
-Chromium E2E scenarios.
+Additional tests could improve direct coverage of
+the application shell, route planner, user management,
+picking task forms and API request wrappers.
 
-The workflow results are available in GitHub Actions
-after execution.
+Formal usability testing with first-time users
+is evaluated separately from automated tests.
 
-The frontend CI workflow has been published and
-previously verified successfully on GitHub Actions.
+## 13. Related Documentation
 
-### Verified CI Results
-
-On November 24, 2026, all three GitHub Actions workflows
-completed successfully for commit `cd9eb4e`:
-
-- Backend Tests — passed.
-- Frontend CI — passed.
-- Playwright E2E — passed.
-
-Latest verified CI runs:
-
-- [Frontend CI](https://github.com/Vladkosheliuk/warehouse-picker-route-optimization/actions/runs/45444573211)
-- [Playwright E2E](https://github.com/Vladkosheliuk/warehouse-picker-route-optimization/actions/runs/45444573097)
-- [Backend Tests](https://github.com/Vladkosheliuk/warehouse-picker-route-optimization/actions/runs/45446623377)
-
-The Playwright workflow uses an isolated PostgreSQL 17
-database and executes both Chromium E2E scenarios.
-
-## 10. Test Coverage Scope
-
-The current automated frontend test suite validates:
-
-- Rendering of role-specific dashboards.
-- Dashboard navigation behavior.
-- Display of authenticated user information.
-- Warehouse map rendering.
-- Warehouse map zoom controls.
-- Warehouse node searching.
-- Manager authentication and navigation.
-- Manager route calculation workflow.
-- Picker authentication and role-specific navigation.
-
-The component test suite contains seven passing tests, and the browser test suite contains two passing scenarios.
-
-The results confirm the tested behaviors; they do not represent a measured percentage of total frontend code coverage.
-
-The application is deployed on AWS EC2 and accessible via HTTPS.
-
-Public application: https://56.228.138.90/
-
-Automated frontend and E2E tests are executed in isolated test
-environments rather than against the production database.
-
-## 11. Verification Summary
-
-| Verification | Local Result |
-|---|---|
-| Component tests | 7/7 passed |
-| Tested React components | 3 |
-| Playwright E2E tests | 2/2 passed |
-| Browser | Chromium |
-| TypeScript and Vite build | Successful |
-| GitHub Actions | Successfully verified |
-
-
-The implemented tests satisfy the frontend assessment requirement of testing at least three key components and providing one or two end-to-end tests.
-
----
-
-**Project:** Warehouse Picker Route Optimization Platform
-
-**Repository:** https://github.com/Vladkosheliuk/warehouse-picker-route-optimization
+- [Frontend Architecture](../../frontend/README.md)
+- [Front-End Assessment](FRONTEND_CRITERION.md)
+- [Automated Testing](../testing/AUTOMATED_TESTING.md)
+- [Performance Testing](../testing/PERFORMANCE_TESTING.md)
+- [API Reference](../api/API_REFERENCE.md)

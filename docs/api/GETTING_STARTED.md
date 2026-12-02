@@ -1,323 +1,361 @@
-# Getting Started — Warehouse Picker Route Optimization API
+# Getting Started
 
-## Overview
+## 1. Overview
 
-This guide covers installation, database configuration, starting the Java backend, verifying authentication, and accessing the OpenAPI documentation.
+This guide describes how to configure, build and run
+the Warehouse Picker Route Optimization Platform.
 
-For all 21 HTTP operations, request models, permissions, and error responses, see the [API Reference](API_REFERENCE.md).
+It also explains how to authenticate and send the
+first REST API requests.
 
-For a reproducible scenario, see the [Integration Tutorial](INTEGRATION_TUTORIAL.md).
+## 2. Prerequisites
 
-- **Backend:** Java 21, Spring Boot 4.1.2
-- **Database:** PostgreSQL 17, Flyway migrations V1–V5
-- **Authentication:** Spring Security HTTP Basic
-- **Local API:** `http://localhost:8080`
-- **Production API:** `https://56.228.138.90`
+- Java Development Kit 21.
+- Git.
+- PostgreSQL database.
+- Node.js and npm for separate frontend development.
+- Docker for Testcontainers integration tests.
 
-## 1. Prerequisites
+The Maven Wrapper is included in the repository.
+A separate Maven installation is not required.
 
-- JDK 21.
-- Maven or the repository's Maven wrapper (`backend/mvnw.cmd`).
-- PostgreSQL 17 or a compatible hosted PostgreSQL connection.
-- IntelliJ IDEA or another Java development environment.
-- Node.js/npm for Redocly validation (optional for backend execution).
-- Docker Desktop when using a local Compose database or Testcontainers integration tests.
+## 3. Obtain the Source Code
 
-## 2. Database setup
+```powershell
+git clone https://github.com/Vladkosheliuk/warehouse-picker-route-optimization.git
 
-The database schema uses ten application tables in the `public` schema, managed by five Flyway migrations.
+cd warehouse-picker-route-optimization
+```
 
-See [Database Setup](../database/DATABASE_SETUP.md), [Database Schema](../database/DATABASE_SCHEMA.md), and [Data Dictionary](../database/DATA_DICTIONARY.md).
+## 4. Database Configuration
 
-Configure these environment variables through IntelliJ IDEA **Run > Edit Configurations > Environment variables**, or in the terminal used to start the backend:
+The backend supports local and hosted PostgreSQL
+databases.
 
-| Variable | Purpose |
+The required connection settings are supplied through
+application configuration and environment variables.
+
+| Variable | Description |
 |---|---|
-| `DB_URL` | PostgreSQL JDBC connection URL |
-| `DB_USERNAME` | Restricted application database user |
-| `DB_PASSWORD` | Application database password |
-| `FLYWAY_USERNAME` | Account allowed to validate and apply schema migrations |
-| `FLYWAY_PASSWORD` | Password for the migration account |
-| `INITIAL_MANAGER_USERNAME` | Optional initial manager login name |
-| `INITIAL_MANAGER_PASSWORD` | Optional initial manager password, at least 12 characters |
-| `INITIAL_MANAGER_FULL_NAME` | Optional initial manager display name |
+| DB_URL | PostgreSQL JDBC connection URL |
+| DB_USERNAME | Application database user |
+| DB_PASSWORD | Application database password |
+| FLYWAY_USERNAME | Database migration user |
+| FLYWAY_PASSWORD | Database migration password |
 
-Example placeholder JDBC URL for a local instance:
+Follow the [Database Setup](../database/DATABASE_SETUP.md)
+guide before starting the application.
 
-```text
-jdbc:postgresql://localhost:5432/warehouse_picker
-```
+Flyway manages the database structure using versioned
+migration scripts.
 
-For Supabase or another remote PostgreSQL provider, use the corresponding provider-specific host, credentials, port, and SSL settings.
+Database credentials must not be committed to
+version control.
 
-Never commit actual credentials.
+### Initial Manager
 
-The initial manager is created only when the necessary initial-manager variables are provided and the database has no existing manager. Changing the variables does not reset an existing manager password.
+For a fresh database, the initial manager can be
+configured using the following variables:
 
-### Optional local Docker database
+| Variable | Description |
+|---|---|
+| INITIAL_MANAGER_USERNAME | Manager username |
+| INITIAL_MANAGER_PASSWORD | Manager password |
+| INITIAL_MANAGER_FULL_NAME | Manager display name |
 
-When the repository's Compose configuration and `.env` variables are prepared:
+The password must satisfy the application's
+password validation requirements.
 
-```powershell
-docker compose up -d postgres
-docker compose ps
-```
+The initial manager is created when the required
+configuration is supplied and no manager account exists.
 
-Do not assume that a fresh database contains products or picking tasks; initialize demonstration data separately as described in the database setup guide.
+Existing user passwords are not reset during startup.
 
-## 3. Start the Application
+## 5. Running the Application
 
-The platform supports separate backend development and
-a unified fullstack execution mode.
+Two execution modes are supported.
 
-### 3.1 Unified Fullstack Build
+### Development Mode
 
-From the repository root on Windows:
-
-```powershell
-cd backend
-.\mvnw.cmd -Pfullstack clean verify
-```
-
-The Maven fullstack profile automatically installs Node.js,
-installs frontend dependencies, builds the React application,
-and packages the frontend into the Spring Boot JAR.
-
-The build also runs backend automated tests and verifies
-the JaCoCo coverage thresholds.
-
-Docker Desktop must be running for Testcontainers-based
-integration tests.
-
-### 3.2 Run the Executable JAR
-
-After a successful fullstack build, execute from `backend/`:
-
-```powershell
-java -jar target\backend-0.0.1-SNAPSHOT.jar
-```
-
-The required database environment variables must be
-available to the Java process.
-
-Application URL:
-
-http://localhost:8080/
-
-The React interface and REST API are served by the same
-Spring Boot application on port 8080.
-
-The executable JAR contains the frontend and backend,
-but does not contain database credentials.
-
-### 3.3 Backend Development Mode
-
-The Java backend can also be started independently.
-
-From the repository root:
+Start the backend from the repository root:
 
 ```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-Alternatively, run `BackendApplication` in IntelliJ IDEA
-with the required environment variables configured.
+The backend can also be started through the
+BackendApplication run configuration in IntelliJ IDEA.
 
-The backend API runs at:
-
-http://localhost:8080
-
-A separate React development server can be started using
-`npm run dev` inside the `frontend/` directory.
-
-### 3.4 Database and Initial Manager
-
-The application supports local and hosted PostgreSQL
-databases configured through environment variables.
-
-Flyway applies the versioned database migrations.
-
-The initial manager is created automatically when all
-three INITIAL_MANAGER environment variables are provided
-and no MANAGER account already exists in the database.
-
-The administrator can then create additional users through
-the authenticated application interface.
-
-Demonstration data can be imported using
-`database/seed/01_seed_test_data.sql`.
-
-The demonstration dataset includes sample manager and
-picker accounts. Because a manager already exists after
-importing this dataset, the initial-manager bootstrap
-will not create another manager.
-
-For a new manager account with custom credentials, use
-a fresh database before importing the demonstration data.
-
-See [Database Setup](../database/DATABASE_SETUP.md)
-for detailed database configuration and security instructions.
-
-## 4. Check service health and authentication
-
-Use a separate PowerShell window:
+In a separate terminal, start the frontend:
 
 ```powershell
-curl.exe -i http://localhost:8080/actuator/health
-
-curl.exe -i http://localhost:8080/api/auth/me
+cd frontend
+npm ci
+npm run dev
 ```
 
-When healthy, the first request returns `200 OK` with a health status.
+Local addresses:
 
-The second request returns `401 Unauthorized` because it lacks credentials.
-
-To authenticate without entering a password directly into the command:
-
-```powershell
-curl.exe -u YOUR_MANAGER_USERNAME -i http://localhost:8080/api/auth/me
-```
-
-`curl.exe` prompts for the password.
-
-A valid manager account receives a JSON object with `username` and `role: "MANAGER"`.
-
-Roles are `MANAGER` and `PICKER`.
-
-HTTP Basic is the current authentication mechanism; the API does not issue JWT access tokens.
-
-### Production Environment
-
-The application is deployed on AWS EC2 with Nginx and HTTPS.
-
-Public application: https://56.228.138.90/
-
-Check the availability of the deployed backend:
-
-```powershell
-curl.exe -i https://56.228.138.90/actuator/health
-```
-
-Expected response: HTTP 200 with status UP.
-
-Check authentication requirements:
-
-```powershell
-curl.exe -i -X POST https://56.228.138.90/api/routes/calculate/1
-```
-
-Expected response: HTTP 401 Unauthorized.
-
-Both checks were successfully performed after deployment.
-
-## 5. Explore the API
-
-### Local Environment
-
-- Swagger UI: http://localhost:8080/swagger-ui/index.html
-- OpenAPI JSON: http://localhost:8080/v3/api-docs
-- OpenAPI YAML: http://localhost:8080/v3/api-docs.yaml
-
-### Production Environment
-
-- Swagger UI: https://56.228.138.90/swagger-ui/index.html
-- OpenAPI JSON: https://56.228.138.90/v3/api-docs
-- OpenAPI YAML: https://56.228.138.90/v3/api-docs.yaml
-
-Swagger UI's **Authorize** control accepts the HTTP Basic username and password.
-
-The API currently includes these groups:
-
-| Group | Operations |
-|---|---:|
-| Authentication | 1 |
-| Warehouse Management | 5 |
-| Warehouse Maps | 2 |
-| User Management | 2 |
-| Product Catalog | 1 |
-| Picking Tasks | 9 |
-| Route Optimization | 1 |
-| **Total** | **21** |
-
-Manager-only endpoints are enforced in Spring Security or backend services. Task ownership checks restrict pickers to their assigned tasks.
-
-See [API Reference](API_REFERENCE.md) for full endpoint descriptions and JSON examples.
-
-## 6. Reproduce a route comparison
-
-A valid calculation requires an existing picking task, warehouse entrance and exit nodes, a connected warehouse graph, product storage locations, product weights, and sufficient stock.
-
-For a task ID returned by your database:
-
-```powershell
-curl.exe -u YOUR_MANAGER_USERNAME -i -X POST http://localhost:8080/api/routes/calculate/1
-```
-
-Replace `1` with a real task ID.
-
-A successful response contains two results: `optimized` and `sShape`, including `stops`, `totalDistanceM`, `loadDistanceKgM`, and `fullPathNodeIds`.
-
-The calculation does not save these routes in the database.
-
-For the complete manager and picker workflow, follow the [Integration Tutorial](INTEGRATION_TUTORIAL.md).
-
-## 7. Run backend tests
-
-From `backend/`:
-
-```powershell
-.\mvnw.cmd clean verify
-```
-
-When the configured JaCoCo report goal executes successfully, inspect:
-
-```text
-backend/target/site/jacoco/index.html
-```
-
-The measured coverage must be checked against the current source code before stating that any required percentage has been achieved.
-
-The latest GitHub Backend Tests workflow should also be reviewed in the repository's Actions tab.
-
-## 8. Export and validate OpenAPI 3.1
-
-With the backend running, switch to the repository root and execute:
-
-```powershell
-Invoke-WebRequest -Uri "http://localhost:8080/v3/api-docs.yaml" -OutFile "docs/api/openapi.yaml"
-
-npx --yes @redocly/cli@latest lint docs/api/openapi.yaml
-```
-
-The current local OpenAPI specification was validated successfully with **zero errors and zero warnings** after documentation annotation updates.
-
-Do not edit only the generated YAML for permanent API changes.
-
-Update the Java DTOs, controllers, and OpenAPI configuration, restart the backend, and export the YAML again.
-
-## 9. Common problems
-
-| Symptom | Resolution |
+| Service | Address |
 |---|---|
-| `401 Unauthorized` | Supply correct HTTP Basic credentials |
-| `403 Forbidden` | Use an authorized role and an assigned task when required |
-| `404 Not Found` | Check that the specified warehouse, task, picker, or product exists |
-| `400 Bad Request` | Check required fields, quantity constraints, and request JSON |
-| `409 Conflict` | Check task status, stock availability, duplicate usernames, or repeated map imports |
-| Database connection fails | Verify JDBC host, port, credentials, SSL, and database state |
-| Flyway startup failure | Use an authorized migration account and check applied migrations |
-| `/v3/api-docs.yaml` unavailable | Confirm the backend is running and the endpoint is permitted by Spring Security |
-| Empty product catalog | Load seed data or choose a warehouse with positive product stock |
-| Route calculation fails | Check task ownership, task state, entrance/exit, connectivity, product locations, and stock |
-| Application fails with `${FLYWAY_USERNAME}` authentication error | Define `FLYWAY_USERNAME` and `FLYWAY_PASSWORD` in the environment of the Java process |
-| Root URL returns 404 instead of the React interface | Build with `-Pfullstack` and start the resulting JAR; a backend-only development build may not contain React assets |
+| Backend | http://localhost:8080 |
+| Frontend | http://localhost:5173 |
 
-## 10. Related documentation
+The Vite development server forwards API requests
+to the backend.
+
+### Unified Fullstack Build
+
+From the backend directory:
+
+```powershell
+.\mvnw.cmd -Pfullstack clean verify
+```
+
+The fullstack profile builds the React frontend
+and packages it into the Spring Boot application.
+
+The executable JAR is generated at:
+
+`backend/target/backend-0.0.1-SNAPSHOT.jar`
+
+With the database configuration available, run:
+
+```powershell
+java -jar target\backend-0.0.1-SNAPSHOT.jar
+```
+
+Open the application:
+
+http://localhost:8080/
+
+A separate frontend development server is not
+required in this mode.
+
+## 6. Verify Backend Availability
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8080/actuator/health"
+```
+
+Expected response:
+
+```json
+{
+  "status": "UP"
+}
+```
+
+## 7. HTTP Basic Authentication
+
+HTTP Basic is supported for external API clients,
+integration examples and testing.
+
+The following command prompts for the password
+without placing it directly in the command:
+
+```powershell
+curl.exe --user demo-manager http://localhost:8080/api/auth/me
+```
+
+Replace demo-manager with an existing username.
+
+Example response:
+
+```json
+{
+  "username": "demo-manager",
+  "role": "MANAGER"
+}
+```
+
+Retrieve warehouses:
+
+```powershell
+curl.exe --user demo-manager http://localhost:8080/api/warehouses
+```
+
+HTTP Basic requests do not require the browser
+CSRF token when handled through the explicit
+Basic authentication security chain.
+
+HTTPS must be used outside local development.
+
+## 8. Browser Authentication
+
+The browser application uses JWT authentication
+through an HttpOnly cookie.
+
+The frontend does not store the JWT in localStorage.
+
+The login workflow consists of:
+
+1. Request a CSRF token.
+2. Submit login credentials with the CSRF header.
+3. Receive the authentication cookie.
+4. Retrieve the current user.
+5. Include an appropriate CSRF token in requests
+   that modify application data.
+
+### Request a CSRF Token
+
+The following PowerShell example uses a web session
+to retain cookies between requests.
+
+```powershell
+$baseUrl = "http://localhost:8080"
+
+$csrf = Invoke-RestMethod `
+    -Uri "$baseUrl/api/auth/csrf" `
+    -SessionVariable browserSession
+```
+
+### Sign In
+
+```powershell
+$credentials = Get-Credential
+
+$body = @{
+    username = $credentials.UserName
+    password = $credentials.GetNetworkCredential().Password
+} | ConvertTo-Json
+
+$headers = @{
+    "X-Requested-With" = "XMLHttpRequest"
+}
+
+$headers[$csrf.headerName] = $csrf.token
+
+Invoke-RestMethod `
+    -Uri "$baseUrl/api/auth/login" `
+    -Method Post `
+    -WebSession $browserSession `
+    -Headers $headers `
+    -ContentType "application/json" `
+    -Body $body
+
+Remove-Variable body
+```
+
+A successful login returns HTTP 204.
+
+The authentication cookie is retained by the
+web session.
+
+### Retrieve the Current User
+
+```powershell
+Invoke-RestMethod `
+    -Uri "$baseUrl/api/auth/me" `
+    -WebSession $browserSession
+```
+
+### Refresh CSRF Before a Mutation
+
+Login clears the previous CSRF token.
+
+Obtain the current token before sending requests
+that modify application data.
+
+```powershell
+$csrf = Invoke-RestMethod `
+    -Uri "$baseUrl/api/auth/csrf" `
+    -WebSession $browserSession
+
+$headers[$csrf.headerName] = $csrf.token
+
+$headers["X-Session-User"] = `
+    [Uri]::EscapeDataString($credentials.UserName)
+```
+
+The application frontend performs CSRF retrieval
+automatically.
+
+When the server explicitly rejects a request because
+of CSRF validation, the frontend obtains a new token
+and retries the request once.
+
+### Sign Out
+
+```powershell
+Invoke-RestMethod `
+    -Uri "$baseUrl/api/auth/logout" `
+    -Method Post `
+    -WebSession $browserSession `
+    -Headers $headers
+```
+
+Logout revokes the access token and clears the
+authentication cookie.
+
+## 9. Swagger UI
+
+Open the interactive API documentation:
+
+http://localhost:8080/swagger-ui/index.html
+
+Swagger UI can be used to explore endpoints,
+request models, parameters and response codes.
+
+For HTTP Basic testing, use the Authorize control
+with an existing account.
+
+Use a separate browser session if an active JWT
+cookie would interfere with Basic authentication.
+
+Browser cookie authentication is described in
+Section 8.
+
+## 10. Update the OpenAPI Specification
+
+Start the current backend version before exporting
+the specification.
+
+From the backend directory:
+
+```powershell
+Invoke-WebRequest `
+    -Uri "http://localhost:8080/v3/api-docs.yaml" `
+    -OutFile ".\target\openapi-current.yaml"
+```
+
+Validate the generated specification:
+
+```powershell
+npx --yes @redocly/cli@2.86.0 lint .\target\openapi-current.yaml
+```
+
+After successful validation, update the repository copy:
+
+```powershell
+Copy-Item `
+    .\target\openapi-current.yaml `
+    ..\docs\api\openapi.yaml `
+    -Force
+```
+
+The specification should be regenerated when controllers,
+request models or API annotations are changed.
+
+## 11. Troubleshooting
+
+| Problem | Possible solution |
+|---|---|
+| Backend does not start | Verify database settings and Java version |
+| Database connection fails | Check credentials, host and network access |
+| HTTP 401 | Verify credentials or sign in again |
+| HTTP 403 | Check the required role and CSRF token |
+| HTTP 404 | Verify the resource identifier |
+| HTTP 409 | Check task state, inventory and related records |
+| Frontend cannot reach the API | Check the backend and Vite proxy |
+| Session lost after backend restart | Sign in again |
+
+## 12. Related Documentation
 
 - [API Reference](API_REFERENCE.md)
 - [Integration Tutorial](INTEGRATION_TUTORIAL.md)
-- [OpenAPI Specification](openapi.yaml)
 - [Database Setup](../database/DATABASE_SETUP.md)
-- [Database Schema](../database/DATABASE_SCHEMA.md)
-- [Database Data Dictionary](../database/DATA_DICTIONARY.md)
+- [Automated Testing](../testing/AUTOMATED_TESTING.md)
+- [Frontend Documentation](../../frontend/README.md)
+- [Production Deployment](../DEPLOYMENT.md)

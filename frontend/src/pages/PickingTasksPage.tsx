@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Credentials } from "../api/client";
+import PickerWorkspace from "./PickerWorkspace";
 import type { Warehouse } from "../types/warehouse";
 import type { RouteComparison } from "../types/route";
 import type { WarehouseUser } from "../api/users";
@@ -38,10 +39,10 @@ interface DraftItem {
     quantity: string;
 }
 
-export default function PickingTasksPage({
-                                             credentials,
-                                             role,
-                                         }: Props) {
+function ManagerPickingTasksPage({
+                                     credentials,
+                                     role,
+                                 }: Props) {
     const manager = role === "MANAGER";
 
     const [tasks, setTasks] = useState<PickingTask[]>([]);
@@ -838,4 +839,12 @@ export default function PickingTasksPage({
             </section>
         </div>
     );
+}
+
+export default function PickingTasksPage(props: Props) {
+    if (props.role === "PICKER") {
+        return <PickerWorkspace credentials={props.credentials} />;
+    }
+
+    return <ManagerPickingTasksPage {...props} />;
 }

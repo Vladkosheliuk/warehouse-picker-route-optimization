@@ -1,0 +1,35 @@
+.inventory-import input[type="file"] {
+    height: auto;
+    padding: 12px;
+}
+
+.inventory-import .inventory-toolbar {
+    align-items: flex-start;
+}
+
+.inventory-import-preview {
+    max-height: 360px;
+    overflow: auto;
+    border: 1px solid #e1e7f0;
+    border-radius: 9px;
+    background: #fff;
+}
+
+.inventory-import-preview th {
+    position: sticky;
+    top: 0;
+}
+
+.inventory-import-errors {
+    max-height: 220px;
+    overflow-y: auto;
+    margin-bottom: 16px;
+}
+
+.inventory-import .inventory-actions {
+    margin-top: 20px;
+}
+
+.inventory-import > .inventory-note {
+    overflow-wrap: anywhere;
+}

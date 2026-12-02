@@ -2,6 +2,8 @@ import { apiRequest } from "./client";
 import type { Credentials } from "./client";
 import type { WarehouseMap } from "../types/warehouseMap";
 
+const MAP_IMPORT_TIMEOUT_MS = 60_000;
+
 export function getWarehouseMap(
     warehouseId: number,
     credentials: Credentials
@@ -23,6 +25,7 @@ export function importWarehouseMap(
         {
             method: "POST",
             body: JSON.stringify(map),
+            signal: AbortSignal.timeout(MAP_IMPORT_TIMEOUT_MS),
         }
     );
 }

@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Credentials } from "../api/client";
+import PickerWorkspace from "./PickerWorkspace";
+import {
+    percentImprovement,
+    kpiStatus,
+} from "../utils/routeKpi";
+
 import {
     calculateTaskRoute,
     listMyTasks,
@@ -14,6 +20,7 @@ import type {
 import "./RoutePlannerPage.css";
 
 type Role = "MANAGER" | "PICKER";
+type Algorithm = "optimized" | "sShape";
 
 interface Props {
     credentials: Credentials;
@@ -27,12 +34,19 @@ function formatMetric(value: number) {
     }).format(value);
 }
 
-function percentDifference(
-    optimized: number,
-    baseline: number
-) {
-    if (baseline <= 0) return null;
-    return ((baseline - optimized) / baseline) * 100;
+function formatDifference(value: number | null) {
+    if (value === null) {
+        return "N/A";
+    }
+
+    const sign =
+        value > 0
+            ? "−"
+            : value < 0
+                ? "+"
+                : "";
+
+    return `${sign}${formatMetric(Math.abs(value))}%`;
 }
 
 function formatStatus(status: string) {
@@ -69,14 +83,14 @@ function AlgorithmSummary({
     title: string;
     description: string;
     route: RouteResult;
-    baseline: RouteResult;
+    baseline: RouteResult | null;
     primary: boolean;
     selected: boolean;
     onSelect: () => void;
 }) {
     const maxDistance = Math.max(
         route.totalDistanceM,
-        baseline.totalDistanceM,
+        baseline?.totalDistanceM ?? 0,
         1
     );
 
@@ -93,13 +107,17 @@ function AlgorithmSummary({
             aria-pressed={selected}
         >
             <div className="rp-algorithm__top">
-        <span className="rp-algorithm__name">
-          {title}
-        </span>
+                <span className="rp-algorithm__name">
+                    {title}
+                </span>
 
                 <span className="rp-algorithm__tag">
-          {primary ? "WEIGHT-AWARE" : "BASELINE"}
-        </span>
+                    {primary
+                        ? "RECOMMENDED"
+                        : title === "Optimized route"
+                            ? "FALLBACK"
+                            : "BASELINE"}
+                </span>
             </div>
 
             <p>{description}</p>
@@ -117,12 +135,38 @@ function AlgorithmSummary({
             </div>
 
             <div className="rp-algorithm__bottom">
-                <span>Walking distance</span>
+                <span>Load-distance</span>
+
                 <b>
                     {formatMetric(route.loadDistanceKgM)} kg·m
                 </b>
             </div>
         </button>
+    );
+}
+
+function UnavailableBaseline() {
+    return (
+        <div className="rp-algorithm">
+            <div className="rp-algorithm__top">
+                <span className="rp-algorithm__name">
+                    S-shape route
+                </span>
+
+                <span className="rp-algorithm__tag">
+                    UNAVAILABLE
+                </span>
+            </div>
+
+            <p>Standard warehouse traversal</p>
+
+            <strong>N/A</strong>
+
+            <p>
+                S-shape could not build a feasible route
+                for the current warehouse graph.
+            </p>
+        </div>
     );
 }
 
@@ -147,9 +191,10 @@ function RouteJourney({
                 aria-label="Picking sequence"
             >
                 <div className="rp-journey__start">
-          <span className="rp-journey__dot">
-            S
-          </span>
+                    <span className="rp-journey__dot">
+                        S
+                    </span>
+
                     <span>Start</span>
                 </div>
 
@@ -161,20 +206,26 @@ function RouteJourney({
                             className="rp-journey__step"
                             key={`${index}-${stop.nodeId}`}
                         >
-              <span
-                  className="rp-journey__connector"
-                  aria-hidden="true"
-              />
+                            <span
+                                className="rp-journey__connector"
+                                aria-hidden="true"
+                            />
+
                             <span
                                 className={`rp-journey__dot ${
-                                    exit ? "rp-journey__dot--exit" : ""
+                                    exit
+                                        ? "rp-journey__dot--exit"
+                                        : ""
                                 }`}
                             >
-                {exit ? "✓" : index + 1}
-              </span>
+                                {exit ? "✓" : index + 1}
+                            </span>
+
                             <span>
-                {exit ? "Exit" : `Pick ${index + 1}`}
-              </span>
+                                {exit
+                                    ? "Exit"
+                                    : `Pick ${index + 1}`}
+                            </span>
                         </div>
                     );
                 })}
@@ -184,44 +235,59 @@ function RouteJourney({
                 {route.stops.map((stop, index) => {
                     const exit = stop.productId === null;
 
-                    const name = exit
-                        ? "Warehouse exit"
-                        : names.get(stop.productId!) ??
-                        `Product #${stop.productId}`;
+                    const name =
+                        stop.productId === null
+                            ? "Warehouse exit"
+                            : names.get(stop.productId) ??
+                            `Product #${stop.productId}`;
 
                     return (
                         <div
                             className="rp-picking-stop"
                             key={`${index}-${stop.nodeId}`}
                         >
-              <span
-                  className={`rp-picking-stop__number ${
-                      exit
-                          ? "rp-picking-stop__number--exit"
-                          : ""
-                  }`}
-              >
-                {exit ? "✓" : index + 1}
-              </span>
+                            <span
+                                className={`rp-picking-stop__number ${
+                                    exit
+                                        ? "rp-picking-stop__number--exit"
+                                        : ""
+                                }`}
+                            >
+                                {exit ? "✓" : index + 1}
+                            </span>
 
                             <div className="rp-picking-stop__body">
                                 <strong>{name}</strong>
+
                                 <span>
-                  {exit
-                      ? "Finish picking"
-                      : `Pick ${stop.quantity} unit${
-                          stop.quantity === 1 ? "" : "s"
-                      }`}
+                                    {exit
+                                        ? "Finish picking"
+                                        : `Pick ${stop.quantity} unit${
+                                            stop.quantity === 1
+                                                ? ""
+                                                : "s"
+                                        }`}
+
                                     {` · Location node #${stop.nodeId}`}
-                </span>
+                                </span>
+
+                                <small>
+                                    Carried weight:{" "}
+                                    {formatMetric(
+                                        stop.carriedWeightAfterKg
+                                    )}{" "}
+                                    kg
+                                </small>
                             </div>
 
                             <div className="rp-picking-stop__distance">
                                 <strong>
                                     {formatMetric(
                                         stop.distanceFromPreviousM
-                                    )} m
+                                    )}{" "}
+                                    m
                                 </strong>
+
                                 <span>from previous</span>
                             </div>
                         </div>
@@ -237,9 +303,9 @@ function RouteJourney({
                 <div className="rp-path-nodes">
                     {route.fullPathNodeIds.map((id, index) => (
                         <span key={`${id}-${index}`}>
-              {index > 0 ? " → " : ""}
+                            {index > 0 ? " → " : ""}
                             {id}
-            </span>
+                        </span>
                     ))}
                 </div>
             </details>
@@ -247,33 +313,34 @@ function RouteJourney({
     );
 }
 
-export default function RoutePlannerPage({
-                                             credentials,
-                                             role,
-                                             onUnauthorized,
-                                         }: Props) {
+function ManagerRoutePlannerPage({
+                                     credentials,
+                                     role,
+                                     onUnauthorized,
+                                 }: Props) {
     const [tasks, setTasks] =
         useState<PickingTask[]>([]);
 
     const [selectedId, setSelectedId] =
         useState<number | null>(null);
 
-    const [query, setQuery] = useState("");
+    const [query, setQuery] =
+        useState("");
+
     const [loadingTasks, setLoadingTasks] =
         useState(true);
 
     const [calculating, setCalculating] =
         useState(false);
 
-    const [error, setError] = useState("");
+    const [error, setError] =
+        useState("");
 
     const [result, setResult] =
         useState<RouteComparison | null>(null);
 
     const [algorithm, setAlgorithm] =
-        useState<"optimized" | "sShape">(
-            "optimized"
-        );
+        useState<Algorithm>("optimized");
 
     useEffect(() => {
         let active = true;
@@ -288,7 +355,9 @@ export default function RoutePlannerPage({
 
         void load
             .then((items) => {
-                if (!active) return;
+                if (!active) {
+                    return;
+                }
 
                 setTasks(items);
 
@@ -299,13 +368,15 @@ export default function RoutePlannerPage({
                             isUsable(task, role)
                     )
                         ? current
-                        : items.find((task) =>
-                        isUsable(task, role)
+                        : items.find(
+                        (task) => isUsable(task, role)
                     )?.id ?? null
                 );
             })
             .catch((cause: unknown) => {
-                if (!active) return;
+                if (!active) {
+                    return;
+                }
 
                 const message =
                     cause instanceof Error
@@ -333,8 +404,8 @@ export default function RoutePlannerPage({
 
     const availableTasks = useMemo(
         () =>
-            tasks.filter((task) =>
-                isUsable(task, role)
+            tasks.filter(
+                (task) => isUsable(task, role)
             ),
         [tasks, role]
     );
@@ -367,24 +438,50 @@ export default function RoutePlannerPage({
         (task) => task.id === selectedId
     );
 
-    const currentRoute = result?.[algorithm];
+    const baseline = result?.sShape ?? null;
 
-    const distanceDifference = result
-        ? percentDifference(
-            result.optimized.totalDistanceM,
-            result.sShape.totalDistanceM
-        )
-        : null;
+    const usesBaselineFallback =
+        result?.recommendedAlgorithm === "S_SHAPE"
+        && baseline !== null;
 
-    const loadDifference = result
-        ? percentDifference(
-            result.optimized.loadDistanceKgM,
-            result.sShape.loadDistanceKgM
-        )
-        : null;
+    const selectedAlgorithm =
+        algorithm === "sShape" && baseline
+            ? "sShape"
+            : "optimized";
+
+    const currentRoute =
+        selectedAlgorithm === "sShape"
+            ? baseline
+            : result?.optimized ?? null;
+
+    const distanceDifference =
+        result && baseline
+            ? percentImprovement(
+                result.optimized.totalDistanceM,
+                baseline.totalDistanceM
+            )
+            : null;
+
+    const loadDifference =
+        result && baseline
+            ? percentImprovement(
+                result.optimized.loadDistanceKgM,
+                baseline.loadDistanceKgM
+            )
+            : null;
+
+    const equalResults =
+        result !== null &&
+        baseline !== null &&
+        result.optimized.totalDistanceM ===
+        baseline.totalDistanceM &&
+        result.optimized.loadDistanceKgM ===
+        baseline.loadDistanceKgM;
 
     function selectTask(id: number) {
-        if (calculating) return;
+        if (calculating) {
+            return;
+        }
 
         setSelectedId(id);
         setResult(null);
@@ -409,7 +506,14 @@ export default function RoutePlannerPage({
                 );
 
             setResult(comparison);
-            setAlgorithm("optimized");
+
+            setAlgorithm(
+                comparison.recommendedAlgorithm === "S_SHAPE"
+                && comparison.sShape !== null
+                    ? "sShape"
+                    : "optimized"
+            );
+
         } catch (cause) {
             const message =
                 cause instanceof Error
@@ -423,6 +527,7 @@ export default function RoutePlannerPage({
             } else {
                 setError(message);
             }
+
         } finally {
             setCalculating(false);
         }
@@ -431,16 +536,16 @@ export default function RoutePlannerPage({
     return (
         <div className="rp-page">
             <header className="page-heading">
-        <span className="eyebrow">
-          SMART PICKING
-        </span>
+                <span className="eyebrow">
+                    SMART PICKING
+                </span>
 
                 <h1>Route Planner</h1>
 
                 <p>
-                    Select a picking order, build its route
-                    and follow the recommended sequence
-                    of product locations.
+                    Select a picking order, compare available
+                    routes and follow the recommended picking
+                    sequence.
                 </p>
             </header>
 
@@ -448,9 +553,10 @@ export default function RoutePlannerPage({
                 <section className="rp-panel rp-orders">
                     <div className="rp-section-heading">
                         <div>
-              <span className="eyebrow">
-                STEP 01
-              </span>
+                            <span className="eyebrow">
+                                STEP 01
+                            </span>
+
                             <h2>
                                 {role === "MANAGER"
                                     ? "Choose an order"
@@ -459,8 +565,8 @@ export default function RoutePlannerPage({
                         </div>
 
                         <span className="rp-count">
-              {availableTasks.length}
-            </span>
+                            {availableTasks.length}
+                        </span>
                     </div>
 
                     <label htmlFor="rp-search">
@@ -482,16 +588,19 @@ export default function RoutePlannerPage({
                         <div className="rp-empty">
                             Loading orders...
                         </div>
+
                     ) : availableTasks.length === 0 ? (
                         <div className="rp-empty">
                             {role === "MANAGER"
                                 ? "No active orders. Create one in Picking Tasks."
                                 : "You have no assigned orders yet."}
                         </div>
+
                     ) : matchingTasks.length === 0 ? (
                         <div className="rp-empty">
                             No orders match your search.
                         </div>
+
                     ) : (
                         <div className="rp-order-list">
                             {matchingTasks.map((task) => (
@@ -512,9 +621,10 @@ export default function RoutePlannerPage({
                                         <strong>
                                             Order #{task.id}
                                         </strong>
+
                                         <span>
-                      {formatStatus(task.status)}
-                    </span>
+                                            {formatStatus(task.status)}
+                                        </span>
                                     </div>
 
                                     <p>{task.warehouseName}</p>
@@ -532,15 +642,15 @@ export default function RoutePlannerPage({
                                             .slice(0, 3)
                                             .map((item) => (
                                                 <span key={item.id}>
-                          {item.productName} ×{" "}
+                                                    {item.productName} ×{" "}
                                                     {item.requiredQuantity}
-                        </span>
+                                                </span>
                                             ))}
 
                                         {task.items.length > 3 && (
                                             <span>
-                        +{task.items.length - 3} more
-                      </span>
+                                                +{task.items.length - 3} more
+                                            </span>
                                         )}
                                     </div>
                                 </button>
@@ -553,9 +663,10 @@ export default function RoutePlannerPage({
                     <section className="rp-panel rp-selected">
                         <div className="rp-section-heading">
                             <div>
-                <span className="eyebrow">
-                  STEP 02
-                </span>
+                                <span className="eyebrow">
+                                    STEP 02
+                                </span>
+
                                 <h2>Build the route</h2>
                             </div>
                         </div>
@@ -565,6 +676,7 @@ export default function RoutePlannerPage({
                                 <div className="rp-selected__meta">
                                     <div>
                                         <span>Selected order</span>
+
                                         <strong>
                                             #{selectedTask.id}
                                         </strong>
@@ -572,6 +684,7 @@ export default function RoutePlannerPage({
 
                                     <div>
                                         <span>Warehouse</span>
+
                                         <strong>
                                             {selectedTask.warehouseName}
                                         </strong>
@@ -579,6 +692,7 @@ export default function RoutePlannerPage({
 
                                     <div>
                                         <span>Products</span>
+
                                         <strong>
                                             {selectedTask.items.length} types
                                         </strong>
@@ -595,16 +709,19 @@ export default function RoutePlannerPage({
                                 >
                                     {calculating
                                         ? "Calculating route..."
-                                        : "Calculate optimal route →"}
+                                        : "Calculate & compare routes →"}
                                 </button>
 
                                 <p className="rp-helper">
-                                    We compare a weight-aware heuristic
-                                    with a standard S-shape route.
-                                    The recommended route is calculated
-                                    from the warehouse graph.
+                                    The optimizer considers warehouse
+                                    connections, available stock,
+                                    product quantities and weight.
+                                    The recommended route is compared
+                                    with the standard S-shape route
+                                    when available.
                                 </p>
                             </>
+
                         ) : (
                             <div className="rp-empty">
                                 Select an order on the left
@@ -626,108 +743,148 @@ export default function RoutePlannerPage({
                         <section className="rp-panel rp-results">
                             <div className="rp-section-heading">
                                 <div>
-                  <span className="eyebrow">
-                    STEP 03 · RESULTS
-                  </span>
+                                    <span className="eyebrow">
+                                        STEP 03 · RESULTS
+                                    </span>
 
                                     <h2>Route comparison</h2>
                                 </div>
 
                                 <span className="rp-ready">
-                  Ready
-                </span>
+                                    Ready
+                                </span>
                             </div>
+
 
                             <div className="rp-impact">
                                 <div>
-                  <span>
-                    Walking distance versus S-shape
-                  </span>
+                                    <span>
+                                        Walking distance versus S-shape
+                                    </span>
 
                                     <strong>
-                                        {distanceDifference === null
-                                            ? "N/A"
-                                            : `${
-                                                distanceDifference > 0
-                                                    ? "−"
-                                                    : distanceDifference < 0
-                                                        ? "+"
-                                                        : ""
-                                            }${formatMetric(
-                                                Math.abs(distanceDifference)
-                                            )}%`}
+                                        {formatDifference(distanceDifference)}
                                     </strong>
+
+                                    <small>
+                                        Target: ≥ 10% reduction
+                                    </small>
+
+                                    <small>
+                                        {kpiStatus(distanceDifference, 10)}
+                                    </small>
                                 </div>
 
                                 <div>
-                  <span>
-                    Load-distance versus S-shape
-                  </span>
+                                    <span>
+                                        Load-distance versus S-shape
+                                    </span>
 
                                     <strong>
-                                        {loadDifference === null
-                                            ? "N/A"
-                                            : `${
-                                                loadDifference > 0
-                                                    ? "−"
-                                                    : loadDifference < 0
-                                                        ? "+"
-                                                        : ""
-                                            }${formatMetric(
-                                                Math.abs(loadDifference)
-                                            )}%`}
+                                        {formatDifference(loadDifference)}
                                     </strong>
+
+                                    <small>
+                                        Target: ≥ 5% reduction
+                                    </small>
+
+                                    <small>
+                                        {kpiStatus(loadDifference, 5)}
+                                    </small>
                                 </div>
                             </div>
 
                             <div className="rp-algorithms">
                                 <AlgorithmSummary
                                     title="Optimized route"
-                                    description="Weight-aware picking order"
+                                    description={
+                                        usesBaselineFallback
+                                            ? "Using the S-shape route as fallback"
+                                            : "Inventory-aware, weight-aware optimization"
+                                    }
                                     route={result.optimized}
-                                    baseline={result.sShape}
-                                    selected={
-                                        algorithm === "optimized"
-                                    }
-                                    primary
-                                    onSelect={() =>
-                                        setAlgorithm("optimized")
-                                    }
+                                    baseline={baseline}
+                                    selected={selectedAlgorithm === "optimized"}
+                                    primary={!usesBaselineFallback}
+                                    onSelect={() => setAlgorithm("optimized")}
                                 />
 
-                                <AlgorithmSummary
-                                    title="S-shape route"
-                                    description="Standard warehouse traversal"
-                                    route={result.sShape}
-                                    baseline={result.optimized}
-                                    selected={
-                                        algorithm === "sShape"
-                                    }
-                                    primary={false}
-                                    onSelect={() =>
-                                        setAlgorithm("sShape")
-                                    }
-                                />
+                                {baseline ? (
+                                    <AlgorithmSummary
+                                        title="S-shape route"
+                                        description="Standard warehouse traversal"
+                                        route={baseline}
+                                        baseline={result.optimized}
+                                        selected={
+                                            selectedAlgorithm === "sShape"
+                                        }
+                                        primary={usesBaselineFallback}
+                                        onSelect={() =>
+                                            setAlgorithm("sShape")
+                                        }
+                                    />
+
+                                ) : (
+                                    <UnavailableBaseline />
+                                )}
                             </div>
+
+                            {!baseline && (
+                                <p className="rp-helper">
+                                    A feasible recommended route was
+                                    calculated. Percentage improvements
+                                    cannot be reported because the
+                                    S-shape route is unavailable.
+                                </p>
+                            )}
+
+                            {usesBaselineFallback && (
+                                <p className="rp-helper">
+                                    No alternative route satisfying both
+                                    performance criteria was found.
+                                    The S-shape route is recommended
+                                    to avoid increasing walking distance
+                                    or load-distance.
+                                </p>
+                            )}
+
+                            {equalResults && !usesBaselineFallback && (
+                                <p className="rp-helper">
+                                    Both algorithms produced routes with
+                                    the same walking distance and
+                                    load-distance. No measurable
+                                    improvement was found for this order.
+                                </p>
+                            )}
 
                             {currentRoute && (
                                 <div className="rp-route-detail">
                                     <div className="rp-section-heading">
                                         <div>
-                      <span className="eyebrow">
-                        PICKING DIRECTIONS
-                      </span>
+                                            <span className="eyebrow">
+                                                PICKING DIRECTIONS
+                                            </span>
 
                                             <h3>
-                                                {algorithm === "optimized"
-                                                    ? "Recommended picking order"
-                                                    : "S-shape picking order"}
+                                                {selectedAlgorithm === "sShape"
+                                                    ? usesBaselineFallback
+                                                        ? "Recommended picking order (S-shape)"
+                                                        : "S-shape picking order"
+                                                    : usesBaselineFallback
+                                                        ? "Fallback picking order (S-shape)"
+                                                        : "Recommended picking order"}
                                             </h3>
                                         </div>
 
                                         <span className="rp-count">
-                      {currentRoute.stops.length} stops
-                    </span>
+                                            {
+                                                currentRoute.stops.filter(
+                                                    (stop) =>
+                                                        stop.productId !== null
+                                                ).length
+                                            }{" "}
+                                            picks
+                                        </span>
                                     </div>
 
                                     <RouteJourney
@@ -738,11 +895,15 @@ export default function RoutePlannerPage({
                             )}
 
                             <p className="rp-helper">
+                                Load-distance is calculated by
+                                multiplying the carried weight by
+                                the distance travelled on each
+                                route segment.
+                            </p>
+
+                            <p className="rp-helper">
                                 This is a sequence diagram,
                                 not a floor-plan overlay.
-                                Exact highlighting on the warehouse
-                                map requires node IDs and coordinates
-                                to be returned together by the API.
                             </p>
                         </section>
                     )}
@@ -750,4 +911,17 @@ export default function RoutePlannerPage({
             </div>
         </div>
     );
+}
+
+export default function RoutePlannerPage(props: Props) {
+    if (props.role === "PICKER") {
+        return (
+            <PickerWorkspace
+                credentials={props.credentials}
+                onUnauthorized={props.onUnauthorized}
+            />
+        );
+    }
+
+    return <ManagerRoutePlannerPage {...props} />;
 }

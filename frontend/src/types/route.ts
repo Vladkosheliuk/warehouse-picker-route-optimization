@@ -1,3 +1,5 @@
+export type RecommendedAlgorithm = "OPTIMIZED" | "S_SHAPE";
+
 export interface RouteStop {
     nodeId: number;
     productId: number | null;
@@ -17,5 +19,6 @@ export interface RouteComparison {
     taskId: number;
     warehouseId: number;
     optimized: RouteResult;
-    sShape: RouteResult;
+    sShape: RouteResult | null;
+    recommendedAlgorithm: RecommendedAlgorithm;
 }

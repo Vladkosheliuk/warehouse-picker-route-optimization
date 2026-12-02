@@ -1,6 +1,7 @@
 package com.warehouse.picker.service;
 
 import com.warehouse.picker.algorithm.RouteOptimizer;
+import com.warehouse.picker.algorithm.RouteRecommendation;
 import com.warehouse.picker.algorithm.SShapeRoutePlanner;
 import com.warehouse.picker.entity.*;
 import com.warehouse.picker.repository.*;
@@ -11,9 +12,16 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class RouteCalculationService {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(RouteCalculationService.class);
 
     private final PickingTaskRepository taskRepository;
     private final PickingTaskItemRepository taskItemRepository;
@@ -43,151 +51,118 @@ public class RouteCalculationService {
 
     @Transactional(readOnly = true)
     public RouteComparison calculateRoutes(Long taskId) {
-
-
         PickingTask task = taskRepository.findById(taskId)
-                .orElseThrow(() ->
-                        new NoSuchElementException(
-                                "Picking task not found: " + taskId
-                        )
-                );
-
-
+                .orElseThrow(() -> new NoSuchElementException("Picking task not found: " + taskId));
         Long warehouseId = task.getWarehouse().getId();
+        List<WarehouseNode> nodes = nodeRepository.findByWarehouseId(warehouseId);
+        List<WarehouseEdge> edges = edgeRepository.findByWarehouseId(warehouseId);
+        List<PickingTaskItem> taskItems = taskItemRepository.findByTaskId(taskId);
 
-        List<WarehouseNode> nodes =
-                nodeRepository.findByWarehouseId(warehouseId);
+        return calculateRoutes(task, taskItems, nodes, edges);
+    }
 
-        List<WarehouseEdge> edges =
-                edgeRepository.findByWarehouseId(warehouseId);
-
+    // Reuse the locked task and graph already loaded by the picking session.
+    RouteComparison calculateRoutes(
+            PickingTask task,
+            List<PickingTaskItem> taskItems,
+            List<WarehouseNode> nodes,
+            List<WarehouseEdge> edges
+    ) {
+        Long taskId = task.getId();
+        Long warehouseId = task.getWarehouse().getId();
         WarehouseNode entrance = nodes.stream()
                 .filter(node -> "ENTRANCE".equals(node.getNodeType()))
-                .findFirst()
-                .orElseThrow(() ->
-                        new IllegalStateException(
-                                "Warehouse has no entrance"
-                        )
-                );
-
+                .findFirst().orElseThrow(() -> new IllegalStateException("Warehouse has no entrance"));
         WarehouseNode exit = nodes.stream()
                 .filter(node -> "EXIT".equals(node.getNodeType()))
-                .findFirst()
-                .orElseThrow(() ->
-                        new IllegalStateException(
-                                "Warehouse has no exit"
-                        )
-                );
-
-        List<PickingTaskItem> taskItems =
-                taskItemRepository.findByTaskId(taskId);
-
+                .findFirst().orElseThrow(() -> new IllegalStateException("Warehouse has no exit"));
         if (taskItems.isEmpty()) {
-            throw new IllegalStateException(
-                    "Picking task contains no items"
-            );
+            throw new IllegalStateException("Picking task contains no items");
         }
-
-        List<ProductLocation> locations =
-                locationRepository.findByNodeWarehouseId(warehouseId);
-
-        List<RouteOptimizer.PickLocation> pickLocations =
-                new ArrayList<>();
+        long loadStarted = System.nanoTime();
+        List<ProductLocation> locations = locationRepository.findByNodeWarehouseId(warehouseId);
+        Map<Long, List<ProductLocation>> locationsByProduct = locations.stream()
+                .filter(location -> location.getQuantity() > 0)
+                .collect(Collectors.groupingBy(location -> location.getProduct().getId()));
+        long inventoryLoaded = System.nanoTime();
+        List<RouteOptimizer.PickLocation> pickLocations = new ArrayList<>();
+        List<RouteOptimizer.PickLocation> availableStock = new ArrayList<>();
+        boolean hasAlternativeAllocation = false;
 
         for (PickingTaskItem item : taskItems) {
-
-            int remainingQuantity =
-                    item.getRequiredQuantity()
-                            - item.getCollectedQuantity();
-
-            if (remainingQuantity <= 0) {
-                continue;
-            }
-
+            int remainingQuantity = item.getRequiredQuantity() - item.getCollectedQuantity();
+            if (remainingQuantity <= 0) continue;
             Product product = item.getProduct();
-
-            List<ProductLocation> availableLocations =
-                    locations.stream()
-                            .filter(location ->
-                                    location.getProduct()
-                                            .getId()
-                                            .equals(product.getId()))
-                            .filter(location ->
-                                    location.getQuantity() > 0)
-                            .sorted(Comparator.comparing(
-                                    location ->
-                                            location.getNode().getId()
-                            ))
-                            .toList();
-
+            List<ProductLocation> availableLocations = locationsByProduct
+                    .getOrDefault(product.getId(), List.of()).stream()
+                    .sorted(Comparator.comparing(location -> location.getNode().getId()))
+                    .toList();
+            long totalStock = availableLocations.stream().mapToLong(ProductLocation::getQuantity).sum();
+            if (totalStock < remainingQuantity) {
+                throw new IllegalStateException("Insufficient stock for product: " + product.getSku());
+            }
+            if (availableLocations.size() > 1 && totalStock > remainingQuantity) {
+                hasAlternativeAllocation = true;
+            }
             for (ProductLocation location : availableLocations) {
-
-                if (remainingQuantity == 0) {
-                    break;
-                }
-
-                int quantityToPick = Math.min(
-                        remainingQuantity,
-                        location.getQuantity()
-                );
-
-                pickLocations.add(
-                        new RouteOptimizer.PickLocation(
-                                location.getNode().getId(),
-                                product.getId(),
-                                quantityToPick,
-                                product.getWeightKg()
-                        )
-                );
-
+                availableStock.add(new RouteOptimizer.PickLocation(location.getNode().getId(),
+                        product.getId(), location.getQuantity(), product.getWeightKg()));
+                // Preserve the original baseline allocation; both planners see the same inventory.
+                if (remainingQuantity == 0) continue;
+                int quantityToPick = Math.min(remainingQuantity, location.getQuantity());
+                pickLocations.add(new RouteOptimizer.PickLocation(location.getNode().getId(),
+                        product.getId(), quantityToPick, product.getWeightKg()));
                 remainingQuantity -= quantityToPick;
             }
-
-            if (remainingQuantity > 0) {
-                throw new IllegalStateException(
-                        "Insufficient stock for product: "
-                                + product.getSku()
-                );
-            }
         }
-
         if (pickLocations.isEmpty()) {
-            throw new IllegalStateException(
-                    "No remaining products to pick"
-            );
+            throw new IllegalStateException("No remaining products to pick");
+        }
+        long optimizationStarted = System.nanoTime();
+        RouteRecommendation.Decision optimizedDecision = hasAlternativeAllocation
+                ? routeOptimizer.optimizeInventoryWithDecision(
+                entrance.getId(), exit.getId(), pickLocations,
+                availableStock, nodes, edges)
+                : new RouteRecommendation.Decision(
+                routeOptimizer.optimize(entrance.getId(), exit.getId(), pickLocations, nodes, edges),
+                RouteRecommendation.Source.OPTIMIZED);
+        RouteOptimizer.RouteResult sShape;
+        try {
+            sShape = sShapeRoutePlanner.plan(entrance.getId(), exit.getId(), pickLocations, nodes, edges);
+        } catch (IllegalArgumentException ex) {
+            if (!"No path exists between the selected nodes".equals(ex.getMessage())) {
+                throw ex;
+            }
+            // The baseline cannot visit the selected locations in its prescribed order.
+            // Keep the valid optimized route, but do not fabricate a baseline metric.
+            sShape = null;
+        }
+        RouteRecommendation.Decision recommendation =
+                RouteRecommendation.decide(sShape, optimizedDecision.route());
+
+        if (recommendation.route() == null) {
+            throw new IllegalStateException("No feasible picking route was found");
         }
 
-        RouteOptimizer.RouteResult optimized =
-                routeOptimizer.optimize(
-                        entrance.getId(),
-                        exit.getId(),
-                        pickLocations,
-                        nodes,
-                        edges
-                );
+        RouteRecommendation.Source source =
+                recommendation.source() == RouteRecommendation.Source.S_SHAPE
+                        || optimizedDecision.source() == RouteRecommendation.Source.S_SHAPE
+                        ? RouteRecommendation.Source.S_SHAPE
+                        : RouteRecommendation.Source.OPTIMIZED;
 
-        RouteOptimizer.RouteResult sShape =
-                sShapeRoutePlanner.plan(
-                        entrance.getId(),
-                        exit.getId(),
-                        pickLocations,
-                        nodes,
-                        edges
-                );
+        log.debug("Route task={} inventory_ms={} optimization_ms={}",
+                taskId, (inventoryLoaded - loadStarted) / 1_000_000,
+                (System.nanoTime() - optimizationStarted) / 1_000_000);
 
-        return new RouteComparison(
-                taskId,
-                warehouseId,
-                optimized,
-                sShape
-        );
+        return new RouteComparison(taskId, warehouseId, recommendation.route(), sShape, source);
     }
 
     public record RouteComparison(
             Long taskId,
             Long warehouseId,
             RouteOptimizer.RouteResult optimized,
-            RouteOptimizer.RouteResult sShape
+            RouteOptimizer.RouteResult sShape,
+            RouteRecommendation.Source recommendedAlgorithm
     ) {
     }
 }

@@ -1,16 +1,21 @@
-import { apiRequest } from "./client";
-import type { Credentials } from "./client";
-import type { RouteComparison } from "../types/route";
+export interface RouteStop {
+    nodeId: number;
+    productId: number | null;
+    quantity: number;
+    distanceFromPreviousM: number;
+    carriedWeightAfterKg: number;
+}
 
-export function calculateRoute(
-    taskId: number,
-    credentials: Credentials
-): Promise<RouteComparison> {
-    return apiRequest<RouteComparison>(
-        `/routes/calculate/${taskId}`,
-        credentials,
-        {
-            method: "POST",
-        }
-    );
+export interface RouteResult {
+    stops: RouteStop[];
+    totalDistanceM: number;
+    loadDistanceKgM: number;
+    fullPathNodeIds: number[];
+}
+
+export interface RouteComparison {
+    taskId: number;
+    warehouseId: number;
+    optimized: RouteResult;
+    sShape: RouteResult | null;
 }

@@ -44,7 +44,7 @@ public class PickingTaskService {
         this.locations = locations;
     }
 
-    private User currentUser(Authentication authentication) {
+    User currentUser(Authentication authentication) {
         if (authentication == null) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED
@@ -77,7 +77,7 @@ public class PickingTaskService {
         }
     }
 
-    private void requirePicker(User user) {
+    void requirePicker(User user) {
         if (!"PICKER".equals(user.getRole())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -86,7 +86,7 @@ public class PickingTaskService {
         }
     }
 
-    private void checkOwnership(PickingTask task, User user) {
+    void checkOwnership(PickingTask task, User user) {
         if ("MANAGER".equals(user.getRole())) {
             return;
         }
@@ -110,7 +110,7 @@ public class PickingTaskService {
                 );
     }
 
-    private PickingTask lockTask(Long id) {
+    PickingTask lockTask(Long id) {
         return tasks.findByIdForUpdate(id)
                 .orElseThrow(() ->
                         new NoSuchElementException(
@@ -137,10 +137,15 @@ public class PickingTaskService {
         return picker;
     }
 
-    private TaskResponse toResponse(PickingTask task) {
-        List<ItemResponse> lines = taskItems
-                .findByTaskId(task.getId())
-                .stream()
+    TaskResponse toResponse(PickingTask task) {
+        return toResponse(task, taskItems.findByTaskId(task.getId()));
+    }
+
+    TaskResponse toResponse(
+            PickingTask task,
+            List<PickingTaskItem> items
+    ) {
+        List<ItemResponse> lines = items.stream()
                 .sorted(Comparator.comparing(
                         PickingTaskItem::getId
                 ))
@@ -168,6 +173,30 @@ public class PickingTaskService {
                 task.getCompletedAt(),
                 lines
         );
+    }
+
+    private List<TaskResponse> toResponses(List<PickingTask> taskList) {
+        if (taskList.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> taskIds = taskList.stream()
+                .map(PickingTask::getId)
+                .toList();
+
+        Map<Long, List<PickingTaskItem>> itemsByTask =
+                taskItems.findByTaskIdIn(taskIds).stream()
+                        .collect(Collectors.groupingBy(
+                                item -> item.getTask().getId()
+                        ));
+
+        return taskList.stream()
+                .sorted(Comparator.comparing(PickingTask::getId).reversed())
+                .map(task -> toResponse(
+                        task,
+                        itemsByTask.getOrDefault(task.getId(), List.of())
+                ))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -216,7 +245,7 @@ public class PickingTaskService {
         User manager = currentUser(authentication);
         requireManager(manager);
 
-        Warehouse warehouse = warehouses.findById(request.warehouseId())
+        Warehouse warehouse = warehouses.findByIdForUpdate(request.warehouseId())
                 .orElseThrow(() ->
                         new NoSuchElementException(
                                 "Warehouse not found: " + request.warehouseId()
@@ -226,6 +255,18 @@ public class PickingTaskService {
         User picker = findPicker(request.pickerId());
 
         Set<Long> uniqueProducts = new HashSet<>();
+
+        for (Long productId : request.items().stream()
+                .map(ItemRequest::productId)
+                .distinct()
+                .sorted()
+                .toList()) {
+
+            products.findByIdForUpdate(productId)
+                    .orElseThrow(() -> new NoSuchElementException(
+                            "Product not found: " + productId
+                    ));
+        }
 
         Map<Long, Integer> available = availableProducts(
                 warehouse.getId()
@@ -238,12 +279,6 @@ public class PickingTaskService {
             if (!uniqueProducts.add(line.productId())) {
                 throw new IllegalArgumentException(
                         "Duplicate product in task: " + line.productId()
-                );
-            }
-
-            if (!products.existsById(line.productId())) {
-                throw new NoSuchElementException(
-                        "Product not found: " + line.productId()
                 );
             }
 
@@ -295,12 +330,7 @@ public class PickingTaskService {
     public List<TaskResponse> listAll(Authentication authentication) {
         requireManager(currentUser(authentication));
 
-        return tasks.findAll().stream()
-                .sorted(Comparator.comparing(
-                        PickingTask::getId
-                ).reversed())
-                .map(this::toResponse)
-                .toList();
+        return toResponses(tasks.findAll());
     }
 
     @Transactional(readOnly = true)
@@ -308,13 +338,11 @@ public class PickingTaskService {
         User picker = currentUser(authentication);
         requirePicker(picker);
 
-        return tasks.findByAssignedPickerId(picker.getId())
-                .stream()
-                .sorted(Comparator.comparing(
-                        PickingTask::getId
-                ).reversed())
-                .map(this::toResponse)
-                .toList();
+        long started = System.nanoTime();
+        List<TaskResponse> result = toResponses(tasks.findByAssignedPickerId(picker.getId()));
+        log.debug("Picker task list count={} load_ms={}", result.size(),
+                (System.nanoTime() - started) / 1_000_000);
+        return result;
     }
 
     @Transactional(readOnly = true)
@@ -400,6 +428,13 @@ public class PickingTaskService {
             );
         }
 
+        if (tasks.hasSavedPickingRoute(taskId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Use the saved route to confirm picking stops"
+            );
+        }
+
         PickingTaskItem item = taskItems.findById(itemId)
                 .orElseThrow(() ->
                         new NoSuchElementException(
@@ -411,6 +446,10 @@ public class PickingTaskService {
             throw new IllegalArgumentException(
                     "Item does not belong to this task"
             );
+        }
+
+        if (request.quantity() == null || request.quantity() <= 0) {
+            throw new IllegalArgumentException("Quantity must be positive");
         }
 
         long newQuantity =
@@ -465,7 +504,7 @@ public class PickingTaskService {
                 .addKeyValue("picker_id", picker.getId())
                 .log("Picking task completed");
 
-        return toResponse(task);
+        return toResponse(task, items);
     }
 
     @Transactional

@@ -1,372 +1,311 @@
 # Database Schema
 
-**Project:** Warehouse Picker Route Optimization Platform  
-**Database:** PostgreSQL  
-**Schema:** `public`  
-**Migration tool:** Flyway
-
 ## 1. Overview
 
-The database stores warehouse layouts, product information, picking tasks, users, and route calculation results.
+The Warehouse Picker Route Optimization Platform uses PostgreSQL as its relational database.
 
-The database uses a transactional relational model (OLTP) implemented in PostgreSQL.
+The database stores warehouse layouts, product inventory, user accounts, picking tasks, calculated routes and collection progress.
 
-PostgreSQL was selected because the system requires structured data, relationships between entities, referential integrity, and reliable transactions for warehouse operations.
+A transactional relational model was selected because the application requires structured relationships, referential integrity and consistent updates across multiple tables.
 
-The database uses a single operational data layer in the `public` schema. Separate analytical data layers are not required for the current database design.
-
-The application data model consists of 10 tables divided into five functional groups:
-
-| Group | Tables |
+| Property | Value |
 |---|---|
-| Warehouse structure | `warehouses`, `warehouse_nodes`, `warehouse_edges` |
-| Product storage | `products`, `product_locations` |
-| User management | `users` |
-| Picking tasks | `picking_tasks`, `picking_task_items` |
-| Route optimization | `picking_routes`, `route_stops` |
+| Database | PostgreSQL |
+| Hosting | Supabase |
+| Schema | public |
+| Data model | Relational, OLTP |
+| Application tables | 10 |
+| Schema management | Flyway |
+| ORM | Spring Data JPA and Hibernate |
 
-The `flyway_schema_history` table is maintained by Flyway and is not included in the application data model.
+## 2. Entity Relationship Diagram
 
+The following diagram represents the database tables, attributes, primary keys, foreign keys and relationships.
 
-## 2. Logical Database Schema
-
-The entity relationship diagram shows the application tables, their attributes, data types, primary keys, foreign keys, and relationships.
+![Database Schema](database_schema.png)
 
 The diagram was created using dbdiagram.io.
 
-![Logical Database Schema](database_schema.png)
+The database structure is defined by five versioned SQL migrations.
 
+## 3. Database Structure
 
-## 3. Warehouse Structure
+The application tables are divided into five functional groups.
 
-The warehouse layout is represented as a graph.
+| Group | Tables |
+|---|---|
+| Warehouse structure | warehouses, warehouse_nodes, warehouse_edges |
+| Inventory | products, product_locations |
+| User management | users |
+| Picking tasks | picking_tasks, picking_task_items |
+| Route optimization | picking_routes, route_stops |
 
-- `warehouses` stores general information about each warehouse.
-- `warehouse_nodes` stores entrances, exits, intersections, and storage locations, including their coordinates.
-- `warehouse_edges` stores connections between nodes, distances, and movement direction.
+The additional flyway_schema_history table is maintained by Flyway and is not part of the application domain model.
 
-A warehouse can contain multiple nodes and edges. Each edge connects two nodes within the same warehouse.
+### Warehouse Structure
 
-The `is_bidirectional` field determines whether movement is allowed in both directions.
+Warehouse layouts are represented as weighted graphs.
 
-This structure is used to represent possible paths for warehouse pickers.
+The warehouses table stores general warehouse information.
 
-## 4. Product Storage
+The warehouse_nodes table contains entrances, exits, intersections and storage locations with their coordinates.
 
-The `products` table stores product identifiers, names, and individual product weights.
+The warehouse_edges table stores connections between nodes, distances and permitted movement directions.
 
-The `product_locations` table links products to warehouse nodes and stores the quantity available at each location.
+Composite foreign keys ensure that connected nodes belong to the same warehouse.
 
-Products and warehouse nodes have a many-to-many relationship implemented through `product_locations`.
+### Product Inventory
 
-The combination of `product_id` and `node_id` is unique, preventing duplicate stock records for the same product at the same location.
+Product information is stored in the products table.
 
-Product weight is used as an input for the implemented weight-aware route optimization heuristic.
+Each product has a unique SKU, name and positive weight.
 
-## 5. Users and Picking Tasks
+The product_locations table connects products with storage locations and stores available quantities.
 
-The `users` table stores application users with two supported roles:
+A product can be stored in multiple locations and warehouses.
 
-- `MANAGER` — manages warehouse data, creates picker
-  accounts, creates picking tasks, and assigns tasks
-  to pickers.
-- `PICKER` — performs assigned picking tasks and
-  confirms collected products.
+Product metadata is shared across inventory positions, while location and quantity belong to an individual inventory position.
 
-The `picking_tasks` table stores tasks associated with a warehouse.
+### Users and Picking Tasks
 
-Each task references its creator through `created_by_id` and may reference an assigned picker through `assigned_picker_id`.
+The users table stores application accounts with MANAGER or PICKER roles.
 
-The `picking_task_items` table stores the products required for each task, together with their required and collected quantities.
+Picking tasks reference a warehouse, their creator and an assigned picker.
 
-Supported task statuses are:
+The picking_task_items table contains required products and their required and collected quantities.
 
-`NEW`, `ASSIGNED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`.
+Task statuses are validated by database constraints and application business rules.
 
-Database constraints ensure that required quantities are positive and collected quantities do not exceed required quantities.
+### Picking Routes
 
-## 6. Picking Routes
+The picking_routes table stores calculated route information associated with a picking task.
 
-The `picking_routes` table stores route calculation results associated with picking tasks.
+Supported algorithms:
 
-A task can have multiple routes, allowing different routing strategies to be compared.
+- OPTIMIZED
+- S_SHAPE
 
-The database supports two algorithm identifiers:
+Each stored route contains its total distance, accumulated load-distance, calculation time and creation timestamp.
 
-- `S_SHAPE` — baseline picking strategy.
-- `OPTIMIZED` — implemented weight-aware route optimization heuristic.
+The route_stops table stores ordered collection stops and the final exit.
 
-The following metrics are stored for each route:
+Intermediate navigation nodes are reconstructed from the warehouse graph.
 
-| Column | Unit | Description |
-|---|---|---|
-| `total_distance_m` | m | Total walking distance |
-| `load_distance_kg_m` | kg·m | Accumulated carried weight multiplied by travel distance |
-| `calculation_time_ms` | ms | Route calculation time |
+The database schema allows multiple route records per task. The current picking-session service expects a single saved route and rejects ambiguous route records.
 
-The `route_stops` table stores the ordered sequence of warehouse nodes visited along a route.
-
-Each stop records its sequence number, distance from the previous stop, and carried weight after the stop.
-
-Product and quantity fields are optional because a route may include navigation stops where no products are collected.
-
-The combination of `route_id` and `stop_order` is unique.
-
-The route tables are implemented in the database schema
-and can contain predefined demonstration records.
-
-However, the current route calculation API does not
-automatically persist newly calculated routes.
-The calculated results are returned directly to the client.
-
-## 7. Table Relationships
-
-The main relationships in the database are:
+## 4. Table Relationships
 
 | Parent table | Child table | Relationship |
 |---|---|---|
-| `warehouses` | `warehouse_nodes` | One-to-many |
-| `warehouses` | `warehouse_edges` | One-to-many |
-| `warehouses` | `picking_tasks` | One-to-many |
-| `warehouse_nodes` | `warehouse_edges` | One-to-many (source node) |
-| `warehouse_nodes` | `warehouse_edges` | One-to-many (destination node) |
-| `products` | `product_locations` | One-to-many |
-| `warehouse_nodes` | `product_locations` | One-to-many |
-| `users` | `picking_tasks` | One-to-many (task creator) |
-| `users` | `picking_tasks` | One-to-many (assigned picker) |
-| `picking_tasks` | `picking_task_items` | One-to-many |
-| `products` | `picking_task_items` | One-to-many |
-| `picking_tasks` | `picking_routes` | One-to-many |
-| `picking_routes` | `route_stops` | One-to-many |
-| `warehouse_nodes` | `route_stops` | One-to-many |
-| `products` | `route_stops` | One-to-many |
+| warehouses | warehouse_nodes | One-to-many |
+| warehouses | warehouse_edges | One-to-many |
+| warehouses | picking_tasks | One-to-many |
+| warehouse_nodes | warehouse_edges | One-to-many for each endpoint |
+| products | product_locations | One-to-many |
+| warehouse_nodes | product_locations | One-to-many |
+| users | picking_tasks | One-to-many as creator |
+| users | picking_tasks | One-to-many as assigned picker |
+| picking_tasks | picking_task_items | One-to-many |
+| products | picking_task_items | One-to-many |
+| picking_tasks | picking_routes | One-to-many |
+| picking_routes | route_stops | One-to-many |
+| warehouse_nodes | route_stops | One-to-many |
+| products | route_stops | One-to-many |
 
-The assigned picker in `picking_tasks` and the collected product in `route_stops` are optional relationships. Their foreign key columns allow `NULL` values.
+The assigned picker and route stop product references are nullable.
 
-The source and destination node relationships in `warehouse_edges` use composite foreign keys to ensure that both nodes belong to the same warehouse.
+All application relationships are implemented using foreign key constraints.
 
-## 8. Database Normalization (3NF)
+## 5. Database Normalization
 
-The database uses a relational data model designed according to the principles of Third Normal Form (3NF). Normalization reduces data redundancy, prevents update anomalies, and improves data consistency.
+The database was designed according to Third Normal Form principles to reduce unnecessary data duplication and maintain consistency.
 
 ### First Normal Form (1NF)
 
-The database follows First Normal Form:
+Each table has a primary key and stores atomic attribute values.
 
-- Each table has a primary key that uniquely identifies its records.
-- Each column contains atomic values.
-- Repeating groups and multiple values within a single field are avoided.
+Repeating groups are represented through separate records.
 
-For example, products required for a picking task are stored as individual records in `picking_task_items` instead of storing a list of products in the `picking_tasks` table.
+For example, products required for a picking task are stored individually in picking_task_items rather than as a list inside picking_tasks.
 
 ### Second Normal Form (2NF)
 
-The database follows Second Normal Form by ensuring that non-key attributes depend on the complete candidate key.
+Non-key attributes depend on the complete candidate key.
 
-For example:
+Examples include:
 
-- In `product_locations`, the quantity depends on the combination of `product_id` and `node_id`.
-- In `picking_task_items`, the required and collected quantities depend on the combination of `task_id` and `product_id`.
-- In `route_stops`, each stop is uniquely identified within a route by the combination of `route_id` and `stop_order`.
-
-These relationships prevent partial dependencies and unnecessary duplication of information.
+- Inventory quantity depends on the product and storage location.
+- Required and collected quantities depend on the task and product.
+- Route stop information depends on the route and stop order.
 
 ### Third Normal Form (3NF)
 
-The database follows Third Normal Form principles by separating independent entities and avoiding transitive dependencies between non-key attributes.
+Independent entities are stored separately.
 
-The following design decisions support normalization:
+Product names and weights are stored in products rather than duplicated in picking task items.
 
-| Table | Normalization principle |
-|---|---|
-| `warehouses` | Warehouse information is stored independently from its nodes, edges, and tasks. |
-| `warehouse_nodes` | Node information is stored separately and references its warehouse. |
-| `warehouse_edges` | Connections reference existing warehouse nodes instead of duplicating node coordinates. |
-| `products` | Product names, SKUs, and weights are stored in a dedicated table. |
-| `product_locations` | Product availability is stored separately for each warehouse location. |
-| `users` | User information is stored independently from picking tasks. |
-| `picking_tasks` | Task information references existing warehouses and users. |
-| `picking_task_items` | Required products and quantities are stored separately from task information. |
-| `picking_routes` | Route calculation results are stored separately from picking tasks. |
-| `route_stops` | Individual route stops are stored separately from route-level information. |
+User information is stored in users rather than repeated in each picking task.
 
-For example, `picking_task_items` stores a reference to a product through `product_id`. Product names and weights are not duplicated in this table. Changes to product information are managed in the `products` table.
-
-Similarly, picking tasks reference users through `created_by_id` and `assigned_picker_id` rather than storing their names and account information.
+Warehouse coordinates are stored in warehouse_nodes and referenced by warehouse_edges.
 
 ### Design Considerations
 
-The database includes selected calculated values to support route evaluation and historical result storage:
+Selected calculated values are intentionally stored to preserve route calculation results:
 
-- `total_distance_m` — total calculated route distance.
-- `load_distance_kg_m` — calculated accumulated weight-distance cost.
-- `carried_weight_after_kg` — accumulated carried weight after a route stop.
-- `calculation_time_ms` — time required to calculate a route.
+- total_distance_m
+- load_distance_kg_m
+- calculation_time_ms
+- carried_weight_after_kg
 
-These values are intentionally stored as route calculation results to support performance comparison between the S-shape and weight-aware routing strategies.
+The warehouse_edges table also stores warehouse_id together with its endpoint identifiers.
 
-The `warehouse_edges` table also stores `warehouse_id` together with its endpoint identifiers. This controlled redundancy supports composite foreign key constraints that ensure both connected nodes belong to the same warehouse.
+This controlled redundancy supports composite foreign keys and ensures that connected nodes belong to the same warehouse.
 
-These design decisions introduce limited, intentional redundancy to support data integrity and route evaluation. The remaining core entities are separated according to Third Normal Form principles.
+These design decisions are documented as practical exceptions to strict normalization.
 
-## 9. Data Integrity
+## 6. Data Integrity
 
-All application tables use `BIGINT` primary keys generated by PostgreSQL identity columns.
+Database constraints provide structural data validation.
 
-Data integrity is maintained through:
-
-- Primary keys for unique record identification.
-- Foreign keys for referential integrity.
-- Unique constraints for business identifiers and column combinations.
-- `NOT NULL` constraints for required fields.
-- `CHECK` constraints for valid quantities, weights, distances, roles, statuses, and timestamps.
-
-Some business rules require application-level validation. These include verifying user roles during task assignment, ensuring that a task contains at least one product, and checking that route stops belong to the warehouse associated with the task.
-
-Detailed column definitions and constraints are provided in the [Data Dictionary](DATA_DICTIONARY.md).
-
-## 10. Transaction Management
-
-The database uses PostgreSQL transactions to ensure consistency and reliability during warehouse operations.
-
-Transactions follow the ACID principles:
-
-- **Atomicity:** All operations within a transaction succeed together or are rolled back together.
-- **Consistency:** Database constraints ensure that transactions preserve valid data.
-- **Isolation:** Concurrent transactions are managed to prevent inconsistent updates.
-- **Durability:** Committed changes are preserved by the database.
-
-### Transaction Scenarios
-
-| Operation | Transaction scope | Implementation |
-|---|---|---|
-| Create picking task | Create the task and its required items within one transaction. | Implemented |
-| Assign picking task | Update the assigned picker and task status. | Implemented |
-| Confirm product collection | Update the collected quantity of a task item. | Implemented |
-| Complete picking task | Validate collected quantities and update the task status and completion timestamp. | Implemented |
-| Deduct inventory stock | Reduce available inventory when products are collected. | Not implemented |
-| Persist calculated routes | Store calculated route results and ordered route stops. | Not implemented |
-
-The current picking workflow records collected quantities
-but does not automatically deduct warehouse stock.
-
-Route calculation results are returned by the REST API
-without automatically saving them to the database.
-
-The database schema supports route persistence, and the
-demonstration dataset includes example stored routes.
-
-### Transaction Handling
-
-Application-level transactions are managed using Spring's
-`@Transactional` annotation in the service layer.
-
-Picking task creation, assignment, collection updates,
-completion, and cancellation use transactional service methods.
-
-If an operation fails, the transaction will be rolled back to prevent partially saved or inconsistent data.
-
-For concurrent stock updates, the application must validate stock availability and use appropriate locking or atomic database updates to prevent negative inventory quantities.
-
-PostgreSQL constraints provide database-level validation, while application transactions ensure consistency across related tables.
-
-## 11. Database Creation
-
-The database schema is created through five versioned Flyway SQL migrations located in:
-
-[backend/src/main/resources/db/migration/](../../backend/src/main/resources/db/migration/)
-
-Flyway applies pending migrations in version order when the backend starts and records their execution in `flyway_schema_history`.
-
-The SQL migrations are the source of truth for the database structure. The logical schema and data dictionary document the structure defined by these migrations.
-
-## 12. Database Security
-
-The database implements role-based access control and follows the principle of least privilege.
-
-### Database Roles
-
-| Role | Description |
+| Constraint | Purpose |
 |---|---|
-| `postgres` | Administrative account used for database management and schema migrations. |
-| `app_read` | Read-only role for accessing application data without modifying records. |
-| `app_write` | Application role with permissions to read and modify application data. |
-| `warehouse_app` | Dedicated database login account that inherits permissions from `app_write`. |
+| PRIMARY KEY | Unique record identification |
+| FOREIGN KEY | Referential integrity |
+| UNIQUE | Prevention of duplicate business identifiers |
+| NOT NULL | Required attribute validation |
+| CHECK | Validation of permitted values and numeric ranges |
+| DEFAULT | Initialization of selected attributes |
 
-The backend connects to PostgreSQL using the restricted `warehouse_app` account.
+All application primary keys use PostgreSQL BIGINT identity columns.
 
-The application account cannot create databases, create roles, create tables in the `public` schema, or modify Flyway migration history.
+Additional business validation is performed by backend services.
 
-Database administration and schema migrations are separated from normal application operations.
+Examples include:
 
-### Application Roles
+- Warehouse graph connectivity.
+- Valid storage node types.
+- Product availability.
+- Picker account eligibility.
+- Picking task state transitions.
+- Route consistency and stop confirmation order.
+- Protection of products used in active picking tasks.
 
-Application-level roles are stored in the `users` table:
+Detailed column definitions are available in the [Data Dictionary](DATA_DICTIONARY.md).
 
-- `MANAGER` — manages warehouse information, creates picker accounts, and assigns picking tasks.
-- `PICKER` — performs assigned picking tasks and records collected products.
+## 7. Transaction Management
 
-Application roles are independent of PostgreSQL roles.
-Their permissions are enforced by Spring Security and backend service-level authorization checks.
+PostgreSQL transactions and Spring transaction management are used to maintain consistent application data.
 
-### Password Protection
+The following operations require transactional processing:
 
-Application user passwords are stored in the `password_hash` column rather than as plaintext passwords.
+| Operation | Transaction scope |
+|---|---|
+| Warehouse map import | Store warehouse nodes and edges |
+| Inventory import | Validate and store the complete submitted batch |
+| Inventory update | Update product metadata and inventory position |
+| Task creation | Store the task, required items and recommended route |
+| Task assignment | Update assignment and prepare the saved route |
+| Route preparation | Store the route and ordered stops |
+| Stop confirmation | Validate the expected stop and update collected quantity |
+| Task completion | Validate collected quantities and update task status |
 
-The `app_read` role cannot access password hashes. The backend has access to password hashes for authentication purposes.
+If an operation fails, its transaction is rolled back.
 
-Database connection credentials are supplied through environment variables and must not be committed to the repository.
+Database locks are used in selected service operations to coordinate concurrent changes and protect picking task progress.
 
-### Security Verification
+## 8. Route Persistence
 
-Database permission tests confirmed that:
+The current application stores the recommended picking route during task assignment.
 
-- Application roles do not have superuser privileges.
-- Read-only access does not permit data modification.
-- The read-only role cannot access password hashes.
-- Application roles cannot create tables in the `public` schema.
-- The application role cannot modify Flyway migration history.
-- The backend successfully connects using `warehouse_app`.
+Route comparison and persistent picking sessions serve different purposes.
 
-Security configuration scripts are available in [database/security/](../../database/security/).
+The route comparison API calculates alternative route results without replacing the saved picking session.
 
-## 13. Database Testing
+The picking-session service stores the selected route and restores it when the picker starts or resumes an assigned task.
 
-The database was populated with 80 demonstration records across all ten application tables.
+Picking progress is determined from the saved route and collected product quantities.
 
-The test dataset includes warehouse nodes and edges, products with different weights, stock locations, manager and picker accounts, picking tasks, and example picking routes.
+This allows the route and current collection progress to remain available after browser reloads and backend restarts.
 
-### Constraint Tests
+## 9. Database Security
 
-| Test | Result |
+Database permissions are separated from application-level authorization.
+
+| Database role | Responsibility |
+|---|---|
+| postgres or database owner | Administration and schema migrations |
+| app_read | Restricted read-only access |
+| app_write | Application data access and modification |
+| warehouse_app | Dedicated application login account |
+
+The application uses a restricted database account for normal operations.
+
+Flyway uses separate credentials with the permissions required to manage schema migrations.
+
+The read-only role is restricted from accessing password hashes.
+
+Application roles MANAGER and PICKER are enforced by Spring Security and service-level authorization.
+
+Database credentials are supplied externally and are not stored in the application source code.
+
+See [Database Setup](DATABASE_SETUP.md) for role configuration instructions.
+
+## 10. Database Testing
+
+The database was previously verified using dedicated SQL scripts and a demonstration dataset containing 80 records across all ten application tables.
+
+### Constraint Verification
+
+| Tested condition | Result |
 |---|---|
 | Negative product weight | Passed |
 | Duplicate product SKU | Passed |
-| NULL product name | Passed |
+| Missing product name | Passed |
 | Invalid foreign key reference | Passed |
 | Negative stock quantity | Passed |
 
-### Transaction Tests
+### Transaction Verification
 
-A transaction test verified the atomic creation of a picking task and its items.
+The SQL transaction test verifies that an invalid task item causes the entire task creation transaction to be rolled back.
 
-The test created a task, inserted a valid item, and attempted to insert an item with an invalid quantity. PostgreSQL rejected the invalid item and rolled back the transaction block.
+The previous verification confirmed that neither the task nor its valid item remained after the failed operation.
 
-The test confirmed that neither the task nor its previously inserted item remained in the database.
+### Application Verification
 
-**Result:** Passed.
+The development version was additionally tested for:
 
-### Test Scripts
+- Inventory editing.
+- Protection of products used in active tasks.
+- Saved route creation and restoration.
+- Persistence of collected quantities.
+- Data recovery after backend restart.
 
-- [Test Data](../../database/seed/01_seed_test_data.sql)
-- [Constraint Tests](../../database/tests/01_test_constraints.sql)
-- [Transaction Tests](../../database/tests/02_test_transactions.sql)
-- [Permission Tests](../../database/security/03_verify_permissions.sql)
+Backend integration test results are documented in [Automated Testing](../testing/AUTOMATED_TESTING.md).
 
-## 14. Related Documentation
+## 11. Current Limitations
+
+The picking workflow records collected product quantities but does not automatically deduct them from inventory stock.
+
+Automatic inventory reservation and historical route analytics are outside the current implementation scope.
+
+The application uses the existing warehouse graph to reconstruct saved navigation paths.
+
+The warehouse structure is therefore expected to remain consistent during picking operations.
+
+## 12. Supporting Files
+
+| Resource | Location |
+|---|---|
+| Database migrations | [Flyway SQL migrations](../../backend/src/main/resources/db/migration/) |
+| Security configuration | [Database security scripts](../../database/security/) |
+| Demonstration dataset | [Seed data](../../database/seed/01_seed_test_data.sql) |
+| Constraint verification | [Constraint tests](../../database/tests/01_test_constraints.sql) |
+| Transaction verification | [Transaction tests](../../database/tests/02_test_transactions.sql) |
+| Permission verification | [Permission tests](../../database/security/03_verify_permissions.sql) |
+
+## 13. Related Documentation
 
 - [Database Setup](DATABASE_SETUP.md)
 - [Data Dictionary](DATA_DICTIONARY.md)
-- [Logical Database Diagram](database_schema.png)
-- [SQL Migrations](../../backend/src/main/resources/db/migration/)
-- [Project README](../../README.md)
+- [System Architecture](../ARCHITECTURE.md)
+- [Project Overview](../../README.md)

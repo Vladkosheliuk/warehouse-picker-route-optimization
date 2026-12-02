@@ -1,435 +1,307 @@
-# PickerRoute — Warehouse Picking Frontend
+# Frontend Application
 
-**A role-based warehouse operations interface for assigning picking tasks, exploring warehouse layouts, and comparing collection routes.**
+## 1. Overview
 
-Built as the frontend of the **Warehouse Picker Route Optimization Platform**, a bachelor's project focused on warehouse order-picking workflows and route analysis.
+The PickerRoute frontend is a single-page application
+developed with React and TypeScript.
 
-**React 19** · **TypeScript 7** · **Vite 8** · **Spring Boot REST API** · **Vitest** · **Playwright**
+It provides separate workspaces for warehouse managers
+and order pickers, allowing users to manage warehouse
+operations and follow calculated picking routes.
 
-> **Project status:** The React frontend, component tests,
-> and Playwright end-to-end scenarios have been verified locally.
-> The application supports a unified Maven build that packages
-> the React frontend and Spring Boot backend into one executable
-> JAR. The application is deployed on AWS EC2 and is accessible via HTTPS.
->
-> Live application: https://56.228.138.90/
+The frontend communicates with the Spring Boot backend
+through REST API requests.
 
-## Contents
+## 2. Technology Stack
 
-- [What the application does](#what-the-application-does)
-- [How it works](#how-it-works)
-- [Architecture](#architecture)
-- [Project structure](#project-structure)
-- [Technology choices](#technology-choices)
-- [Running locally](#running-locally)
-- [Forms, loading and error handling](#forms-loading-and-error-handling)
-- [Testing](#testing)
-- [Continuous integration](#continuous-integration)
-- [Current limitations](#current-limitations)
-- [Front-end assessment requirements](#front-end-assessment-requirements)
+| Technology | Purpose |
+|---|---|
+| React | Component-based user interface |
+| TypeScript | Static typing and data models |
+| Vite | Development server and production build |
+| CSS | Application styling and responsive layouts |
+| Fetch API | Communication with the backend |
+| SVG | Interactive warehouse visualization |
+| Vitest | Automated frontend testing |
+| React Testing Library | Component testing |
+| Playwright | End-to-end testing |
 
----
+React was selected because its component-based approach
+supports reusable interface elements and separation
+of application functionality.
 
-## What the application does
+TypeScript helps maintain consistent data structures
+between frontend components and API responses.
 
-PickerRoute has two workspaces. After authentication, the application shows navigation and actions appropriate to the user's role.
+Vite provides a development environment with fast
+feedback and production build support.
 
-| Area | Manager | Picker |
-|---|:---:|:---:|
-| Role-specific dashboard | Yes | Yes |
-| View and manage warehouses | Yes | No |
-| Manage user accounts | Yes | No |
-| Import and explore warehouse maps | Yes | No |
-| Create and assign picking tasks | Yes | No |
-| View assigned picking tasks | Yes | Yes, own tasks |
-| Start, collect items and complete assigned tasks | No | Yes |
-| Calculate and compare picking routes | Yes | Yes, authorized tasks |
+## 3. Application Structure
 
-### Key screens
+The frontend source code is organized by responsibility.
 
-**Picking Tasks** — Managers choose a warehouse, an available product, its quantity, and an employee. Pickers work through orders assigned to them, recording collected quantities and task progress.
+| Directory or File | Responsibility |
+|---|---|
+| src/api/ | REST API communication |
+| src/components/ | Reusable interface components |
+| src/pages/ | Application pages and workspaces |
+| src/types/ | TypeScript data models |
+| src/utils/ | Supporting functions and calculations |
+| src/test/ | Automated frontend tests |
+| src/App.tsx | Application state and navigation |
+| e2e/ | Browser-based tests |
 
-**Route Planner** — Users select an existing task from a searchable list, calculate a route, and view ordered stops with product names and distances. The page compares a weight-aware heuristic with an S-shape baseline.
+Page components implement individual application
+features, while shared components are reused across
+different workspaces.
 
-**Warehouse Maps** — Managers can import and inspect a warehouse graph using interactive zoom, pan, fullscreen, and node search.
+API modules separate network communication from
+presentation logic.
 
-## How it works
+## 4. Component Architecture
 
-### Flow A — Manager prepares and plans an order
-
-```mermaid
-flowchart TD
-    A([Manager signs in]) --> B[Manager dashboard]
-    B --> C[Open Picking Tasks]
-    C --> D[Choose warehouse and available products]
-    D --> E[Enter quantities and assign a picker]
-    E --> F{Form and stock valid?}
-    F -- No --> G[Display validation or stock error]
-    G --> D
-    F -- Yes --> H[Create picking task]
-    H --> I[Open Route Planner]
-    I --> J[Select the task from the list]
-    J --> K[Calculate picking routes]
-    K --> L[Compare optimized and S-shape results]
-    L --> M([Review the ordered picking stops])
-```
-
-**Outcome:** A manager creates an assigned order and can inspect the suggested collection sequence before picking begins.
-
-### Flow B — Picker fulfills an assigned order
-
-```mermaid
-flowchart TD
-    A([Picker signs in]) --> B[Picker dashboard]
-    B --> C[Open My Picking Tasks]
-    C --> D[Choose an assigned order]
-    D --> E[Start picking]
-    E --> F[Review route and next product location]
-    F --> G[Collect products and update quantities]
-    G --> H{All required quantities collected?}
-    H -- No --> F
-    H -- Yes --> I[Complete the task]
-    I --> J([Order completed])
-```
-
-**Outcome:** The picker can follow a task through the supported states, from assignment to completion. The task status and collected quantities are handled by the backend.
-
-### Flow C — Route calculation
-
-```mermaid
-flowchart LR
-    A[Selected picking task] --> B[API retrieves task and warehouse graph]
-    B --> C[Resolve product storage locations]
-    C --> D[Calculate graph shortest paths]
-    D --> E[Weight-aware heuristic]
-    D --> F[S-shape baseline]
-    E --> G[Route comparison]
-    F --> G
-    G --> H[Distances, load-distance, named stops and node path]
-```
-
-The **optimized route** is a heuristic: it attempts to improve the picking sequence but **does not guarantee a mathematically global optimum**. The S-shape result is the comparison baseline. The interface reports the calculated result even when both approaches have equal metrics.
-
----
-
-## Architecture
-
-The application is a **Single Page Application (SPA)**. Page navigation and the currently authenticated role are handled in React. API communication is separated into dedicated modules, while the Spring Boot backend owns authorization, task state, route calculations, and persistence.
-
-```mermaid
-flowchart TB
-    U[Warehouse user]
-    subgraph FE[Frontend - React SPA]
-        LOGIN[Login page]
-        APP[App: role-aware navigation]
-        PAGES[Pages: Tasks, Planner, Warehouses, Users, Maps]
-        MAP[Reusable interactive map component]
-        HTTP[Typed API modules and shared HTTP client]
-        ERR[Error boundary and page-level feedback]
-        LOGIN --> APP
-        APP --> PAGES
-        PAGES --> MAP
-        PAGES --> HTTP
-        ERR -. wraps application .-> APP
-    end
-    subgraph BE[Backend]
-        REST[Spring Boot REST API]
-        SEC[Spring Security]
-        DB[(PostgreSQL)]
-        REST --> SEC
-        REST --> DB
-    end
-    U --> LOGIN
-    HTTP -->|Authenticated HTTP requests| REST
-```
-
-### Responsibilities
-
-| Layer | Responsibility | Example files |
-|---|---|---|
-| Application shell | Authentication state, role-specific navigation | `src/App.tsx`, `src/main.tsx` |
-| Pages | User workflows, forms, loading/error presentation | `src/pages/` |
-| Components | Reusable interactive UI and rendering fallback | `src/components/` |
-| API services | Requests, response types and HTTP error handling | `src/api/` |
-| Data types | TypeScript models for routes and warehouse data | `src/types/` |
-| Component tests | React behavior verification | `src/test/` |
-| Browser tests | Real end-to-end user workflows | `e2e/` |
-
-**Security boundary:** Hiding manager-only navigation improves usability but does not enforce permissions. The backend must independently authorize every protected API operation. The current application uses HTTP Basic authentication; the public deployment uses HTTPS.
-
-## Project structure
+The following structure describes the main frontend
+components and their connections.
 
 ```text
-warehouse-picker-route-optimization/
-├── backend/                         # Spring Boot API
-├── frontend/
-│   ├── e2e/
-│   │   └── warehouse-workflows.spec.ts
-│   ├── src/
-│   │   ├── api/                     # API clients and request types
-│   │   ├── components/
-│   │   │   ├── InteractiveWarehouseMap.tsx
-│   │   │   └── AppErrorBoundary.tsx
-│   │   ├── pages/
-│   │   │   ├── LoginPage.tsx
-│   │   │   ├── ManagerDashboard.tsx
-│   │   │   ├── PickerDashboard.tsx
-│   │   │   ├── PickingTasksPage.tsx
-│   │   │   ├── RoutePlannerPage.tsx
-│   │   │   ├── WarehousesPage.tsx
-│   │   │   ├── WarehouseMapsPage.tsx
-│   │   │   └── UsersPage.tsx
-│   │   ├── test/                    # Vitest + Testing Library
-│   │   ├── types/
-│   │   ├── App.tsx
-│   │   └── main.tsx
-│   ├── playwright.config.ts
-│   ├── vitest.config.ts
-│   ├── vite.config.ts
-│   └── package.json
-├── .github/workflows/
-│   ├── backend-tests.yml
-│   ├── frontend-ci.yml
-│   └── playwright-e2e.yml
-└── README.md
+App
+ |
+ +-- Authentication
+ |   +-- LoginPage
+ |
+ +-- Manager Workspace
+ |   +-- ManagerDashboard
+ |   +-- WarehousesPage
+ |   +-- WarehouseMapsPage
+ |   +-- ProductsInventoryPage
+ |   +-- PickingTasksPage
+ |   +-- RoutePlannerPage
+ |   +-- UsersPage
+ |
+ +-- Picker Workspace
+ |   +-- PickerDashboard
+ |   +-- PickerWorkspace
+ |   +-- CompletedOrdersPage
+ |
+ +-- Shared Components and Utilities
+     +-- InteractiveWarehouseMap
+     +-- WarehouseLayoutGenerator
+     +-- InventoryCsvImport
+     +-- Confirmation dialogs
+     +-- API client
 ```
 
-## Technology choices
+The application shell manages authentication,
+navigation and the active workspace.
 
-| Technology | Why it is used |
+Individual pages manage their own data loading,
+forms and user interactions.
+
+## 5. Application Navigation
+
+Navigation is implemented using React state and
+conditional component rendering.
+
+The application does not require a separate
+HTML document for each page.
+
+Available navigation options depend on the
+authenticated user's role.
+
+### Manager Workspace
+
+| Page | Functionality |
 |---|---|
-| **React 19** | Component composition, state-driven forms, and reusable UI |
-| **TypeScript 7** | Typed API data, clearer contracts, and compile-time checks |
-| **Vite 8** | Fast development environment and production bundling |
-| **CSS** | Lightweight page-specific styling and responsive layouts |
-| **Fetch API** | Browser-native communication with the REST backend |
-| **Vitest + React Testing Library** | Fast tests focused on visible component behavior |
-| **Playwright** | Verifies authentication, navigation, and workflows in Chromium |
+| Dashboard | Overview and access to management functions |
+| Picking Tasks | Create, assign and monitor tasks |
+| Route Planner | Calculate and compare picking routes |
+| Warehouses | Create, edit and manage warehouses |
+| Warehouse Maps | Generate and view warehouse layouts |
+| Products & Inventory | Add, edit and import products |
+| User Management | Manage user accounts |
+| About Algorithms | Information about routing strategies |
 
-This stack keeps the frontend small and transparent: no additional routing or global state-management library is needed for the current application scope.
+### Picker Workspace
 
----
+| Page | Functionality |
+|---|---|
+| Dashboard | Overview of assigned tasks |
+| My Picking Tasks | Execute assigned picking tasks |
+| Completed Orders | View completed tasks |
+| About Algorithms | Information about routing strategies |
 
-## Production Deployment
+Frontend navigation restrictions improve usability,
+while the backend independently enforces permissions.
 
-The React frontend is packaged together with the Spring Boot backend in a single executable JAR deployed on AWS EC2.
+## 6. State Management
 
-Nginx serves as a reverse proxy and provides HTTPS access using a Let's Encrypt certificate.
+Application state is managed using React hooks.
 
-The frontend and REST API use the same origin. A separate frontend server is not required in production.
+| State | Responsibility |
+|---|---|
+| Authentication | Current user and application role |
+| Navigation | Selected application page |
+| Forms | Input values and validation errors |
+| API data | Warehouses, products, users and tasks |
+| Request state | Loading, saving and error indicators |
+| Picking state | Saved route and current collection progress |
 
-Public application: https://56.228.138.90/
+The application uses local component state rather
+than introducing a separate global state library.
 
-Backend health check: https://56.228.138.90/actuator/health
+Persistent business data is maintained by the backend.
 
-## Running locally
+After a page reload, authentication and picking
+information can be restored from the server.
 
-### Prerequisites
+## 7. API Communication
 
-- **Node.js 22.23.5** and npm (compatible with Vite 8).
-- **Java 21** and the running Spring Boot backend at `http://localhost:8080`.
-- PostgreSQL configured for the backend; test manager and picker accounts created.
+REST API communication is handled through the
+modules located in `src/api/`.
 
-Backend setup and database migrations are documented in the repository's backend/API documentation. The frontend cannot authenticate or calculate routes without a working API.
+The shared API client manages request headers,
+JSON serialization, response parsing and error handling.
 
-### 1. Install dependencies
+The browser uses JWT authentication through an
+HttpOnly cookie issued by the backend.
 
-From the repository root:
+CSRF tokens are obtained for state-changing requests.
+
+The JWT is not stored in localStorage.
+
+Authentication failures are handled through the
+application session management mechanism.
+
+Detailed API documentation is available in the
+[API Reference](../docs/api/API_REFERENCE.md).
+
+## 8. User Workflows
+
+### Warehouse Manager
+
+1. Sign in to the application.
+2. Select or create a warehouse.
+3. Configure the warehouse layout.
+4. Add or import product inventory.
+5. Create or select a picker account.
+6. Create and assign a picking task.
+7. Compare available picking routes.
+8. Monitor task execution and completion.
+
+### Order Picker
+
+1. Sign in to the application.
+2. Open an assigned picking task.
+3. Start the task and load its saved route.
+4. Follow the displayed picking sequence.
+5. Confirm the collection of each product.
+6. Continue to the warehouse exit.
+7. Complete the task.
+
+## 9. Interactive Warehouse Map
+
+The interactive map represents the warehouse
+as a graph of nodes and connections.
+
+It displays storage locations, walking paths,
+entrances, exits and calculated picking routes.
+
+The map supports:
+
+- Zooming and navigation.
+- Fullscreen visualization.
+- Highlighting of picking locations.
+- Display of the current route step.
+- Visualization of collection progress.
+
+The route itself is calculated by the backend.
+The frontend is responsible for presenting
+the received graph and picking sequence.
+
+## 10. Route Comparison
+
+The Route Planner displays the results of
+the weight-aware optimizer and the S-shape baseline.
+
+The comparison includes:
+
+- Total walking distance.
+- Accumulated load-distance.
+- Percentage difference between route metrics.
+- Achievement of the defined KPI targets.
+- Recommended picking sequence.
+
+KPI calculations are separated into utility functions.
+
+If a comparison result is unavailable, the interface
+does not present an invalid percentage improvement.
+
+## 11. Validation and Error Handling
+
+Forms validate required values before submitting
+requests to the backend.
+
+The interface displays loading indicators,
+validation messages and operation results.
+
+Invalid quantities, missing fields and incorrect
+storage locations are rejected.
+
+Confirmation dialogs are used for selected actions
+that require user approval.
+
+When a collection operation has an uncertain result,
+the application restores the current state from
+the backend before allowing further collection.
+
+## 12. Running the Frontend
+
+Install the project dependencies:
 
 ```powershell
-cd frontend
 npm ci
 ```
 
-### 2. Start the backend
-
-Start `BackendApplication` in IntelliJ IDEA, or run it using the Maven wrapper with the required database environment variables. Confirm that `http://localhost:8080/actuator/health` is reachable.
-
-### 3. Start the frontend
+Start the development server:
 
 ```powershell
 npm run dev
 ```
 
-Visit **http://localhost:5173** and sign in with a manager or picker account.
+The development application is available at:
 
-### 4. Create a production build
+http://localhost:5173/
+
+The Spring Boot backend must also be running.
+
+Database configuration and complete startup instructions
+are provided in [Getting Started](../docs/api/GETTING_STARTED.md).
+
+## 13. Production Build
 
 ```powershell
 npm run build
 ```
 
-The output is written to `frontend/dist/`. A successful build verifies TypeScript and Vite compilation; publishing the bundle requires a separate deployment step.
+The production files are generated in `dist/`.
 
-### Unified Fullstack Build
+The frontend can also be packaged together with
+the backend using the Maven fullstack profile.
 
-In addition to separate frontend development, the platform
-supports a unified Maven build.
+See [Deployment Documentation](../docs/DEPLOYMENT.md).
 
-From the repository root on Windows:
+## 14. Testing
 
-```powershell
-cd backend
-.\mvnw.cmd -Pfullstack clean verify
-```
+The frontend is verified through component tests,
+utility tests, API-client tests and browser-based tests.
 
-The Maven profile automatically installs a compatible Node.js
-version, installs frontend dependencies, builds the React
-application, and packages the resulting static assets into
-the Spring Boot executable JAR.
+Test commands, coverage results and manual verification
+are documented in [Frontend Testing](../docs/frontend/TESTING.md).
 
-With the required database environment variables configured,
-start the application from the backend directory:
+## 15. Related Documentation
 
-```powershell
-java -jar target\backend-0.0.1-SNAPSHOT.jar
-```
-
-Open http://localhost:8080/ to access the React interface.
-
-The API is available under `/api/**` on the same server.
-
-A separate Vite development server is not needed when using
-the unified executable JAR.
-
-The existing `npm run dev` command remains available for
-frontend development.
-
-## Forms, loading and error handling
-
-The frontend includes controlled forms for login, warehouse/user administration, task creation, and map import. Field constraints and page-level checks aim to prevent invalid submissions; business rules such as access rights and stock availability are also verified on the backend.
-
-- **Validation:** required fields, numeric quantities, selected entities, and backend validation feedback where applicable.
-- **Loading:** asynchronous requests display progress or disabled controls to reduce duplicate submissions.
-- **Request errors:** API and page-level error states report failed or unauthorized requests.
-- **Unexpected rendering errors:** `AppErrorBoundary` provides a fallback UI when mounted around `<App />` in `src/main.tsx`.
-
-Error boundaries do not catch all asynchronous request failures; those must still be handled by the API layer and callers.
-
----
-
-## Testing
-
-### Component tests — Vitest
-
-The following tests have been **executed locally and passed**:
-
-| Component | Focus | Passing tests |
-|---|---|---:|
-| `ManagerDashboard` | Dashboard rendering and navigation action | 2 |
-| `PickerDashboard` | Dashboard rendering and authenticated username | 2 |
-| `InteractiveWarehouseMap` | Graph rendering, zoom and node lookup | 3 |
-| **Total** | **Three key components** | **7 / 7** |
-
-```powershell
-npm run test
-```
-
-### End-to-end tests — Playwright
-
-Two browser tests have been **executed locally in Chromium and passed**:
-
-1. **Manager workflow:** authentication → Picking Tasks → Route Planner → route calculation → results.
-2. **Picker workflow:** authentication → My Picking Tasks, with manager-only navigation hidden.
-
-The tests are located in `e2e/warehouse-workflows.spec.ts`.
-
-```powershell
-npx playwright install chromium
-npm run test:e2e
-```
-
-Playwright needs the backend to be running and the following environment variables to be set in the same terminal:
-
-| Variable | Meaning |
-|---|---|
-| `E2E_MANAGER_USERNAME` | Manager test account username |
-| `E2E_MANAGER_PASSWORD` | Manager test account password |
-| `E2E_PICKER_USERNAME` | Picker test account username |
-| `E2E_PICKER_PASSWORD` | Picker test account password |
-
-For example, in PowerShell you can enter a password without displaying it:
-
-```powershell
-$env:E2E_PICKER_USERNAME = "jordan"
-$securePassword = Read-Host "Picker password" -AsSecureString
-$env:E2E_PICKER_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
-```
-
-Repeat for the manager account. **Never commit credentials, `.env` files containing secrets, or Playwright traces that may contain sensitive test data.**
-
-### Latest verified local results
-
-```text
-Vitest:      3 test files passed; 7 tests passed
-Playwright:  2 tests passed (Chromium)
-Build:       npm run build succeeded
-```
-
-## Continuous integration
-
-```mermaid
-flowchart LR
-    A[Push or pull request] --> B[Checkout]
-    B --> C[Set up Node.js]
-    C --> D[npm ci]
-    D --> E[Vitest component tests]
-    E --> F[TypeScript and Vite build]
-    F --> G[Upload build artifact]
-```
-
-### Verified CI Results
-
-All three GitHub Actions workflows completed successfully:
-
-- Backend Tests — passed.
-- Frontend CI — passed.
-- Playwright E2E — passed.
-
-The Frontend CI workflow verifies the seven Vitest tests
-and the production Vite build.
-
-The Playwright E2E workflow uses an isolated PostgreSQL
-database to execute the manager and picker browser scenarios.
-
-The two Playwright E2E scenarios have been verified locally.
-
-A separate workflow, `.github/workflows/playwright-e2e.yml`,
-is configured to run browser tests with a temporary
-PostgreSQL database and Spring Boot backend.
-
-Both Playwright E2E tests passed successfully in GitHub Actions.
-
-The unified fullstack Maven build has also been verified
-locally, including 93 passing backend tests and the
-JaCoCo coverage quality gate.
-
-[View repository Actions](https://github.com/Vladkosheliuk/warehouse-picker-route-optimization/actions)
-
-## Current limitations
-
-- The demo warehouse initially contains a limited set of sample products. Adding arbitrary catalog products and assigning physical storage locations is a separate inventory-management workflow.
-- Route calculations use the currently available warehouse data and do **not** save a calculated route in the database.
-- The weight-aware routing method is a **heuristic**, not a proof of globally shortest or minimum-load-distance routing.
-
-## Front-end assessment requirements
-
-| Requirement | Evidence |
-|---|---|
-| Modern framework and bundler | React SPA, TypeScript, Vite |
-| Architecture diagram | [Architecture](#architecture) |
-| User flows | [How it works](#how-it-works) |
-| Technology stack justification | [Technology choices](#technology-choices) |
-| Components, pages, API service modules | [Project structure](#project-structure) |
-| Validation, errors, loading | [Forms, loading and error handling](#forms-loading-and-error-handling) |
-| Tests for at least three key components | 3 components; 7 passing Vitest tests |
-| 1–2 E2E tests | 2 passing Playwright tests |
-| README and run instructions | [Running locally](#running-locally) |
-| Repository access | [GitHub repository](https://github.com/Vladkosheliuk/warehouse-picker-route-optimization) |
-| Public app link | https://56.228.138.90/ |
-
----
-
-**Repository:** [Vladkosheliuk/warehouse-picker-route-optimization](https://github.com/Vladkosheliuk/warehouse-picker-route-optimization) · **Frontend path:** `frontend/`
-
-*Bachelor's project · 2026*
+- [Project Overview](../README.md)
+- [System Architecture](../docs/ARCHITECTURE.md)
+- [Frontend Assessment](../docs/frontend/FRONTEND_CRITERION.md)
+- [Frontend Testing](../docs/frontend/TESTING.md)
+- [API Reference](../docs/api/API_REFERENCE.md)

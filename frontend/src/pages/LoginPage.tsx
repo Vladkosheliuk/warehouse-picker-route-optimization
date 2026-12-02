@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { SubmitEvent } from "react";
-import { getCurrentUser } from "../api/auth";
+import type { FormEvent } from "react";
+import { signIn } from "../api/auth";
 import type { CurrentUser } from "../api/auth";
 import type { Credentials } from "../api/client";
 import "./LoginPage.css";
@@ -12,62 +12,51 @@ interface LoginPageProps {
     ) => void;
 }
 
-export default function LoginPage({
-                                      onAuthenticated,
-                                  }: LoginPageProps) {
+export default function LoginPage({ onAuthenticated }: LoginPageProps) {
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
-    const [showPassword, setShowPassword] = useState(false);
 
-    const [fieldErrors, setFieldErrors] = useState<{
-        username?: string;
-        password?: string;
-    }>({});
-
-    async function handleLogin(event: SubmitEvent<HTMLFormElement>) {
+    async function handleLogin(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (loading) return;
 
-        if (loading) {
+        const loginUsername = username.trim();
+        if (!loginUsername) {
+            setError("Username is required.");
             return;
         }
-
-        setError("");
-
-        const credentials: Credentials = {
-            username: username.trim(),
-            password,
-        };
-
-        const errors: {
-            username?: string;
-            password?: string;
-        } = {};
-
-        if (!credentials.username) {
-            errors.username = "Username is required.";
-        } else if (credentials.username.includes(":")) {
-            errors.username = "Invalid username format.";
+        if (loginUsername.includes(":")) {
+            setError("Invalid username format.");
+            return;
         }
-
-        if (!credentials.password) {
-            errors.password = "Password is required.";
-        }
-
-        setFieldErrors(errors);
-
-        if (Object.keys(errors).length > 0) {
+        if (!password.trim()) {
+            setError("Password is required.");
             return;
         }
 
         setLoading(true);
+        setError("");
 
         try {
-            const user = await getCurrentUser(credentials);
-            onAuthenticated(credentials, user);
+            const user = await signIn(loginUsername, password);
+            setPassword("");
+            onAuthenticated({username: user.username}, user);
+
         } catch (err) {
-            if (err instanceof DOMException && err.name === "TimeoutError") {
+            const errorName =
+                typeof err === "object" &&
+                err !== null &&
+                "name" in err
+                    ? err.name
+                    : undefined;
+
+            if (
+                errorName === "AbortError" ||
+                errorName === "TimeoutError"
+            ) {
                 setError(
                     "The server is taking too long to respond. Please try again."
                 );
@@ -79,7 +68,7 @@ export default function LoginPage({
                 setError(
                     err instanceof Error
                         ? err.message
-                        : "Unable to sign in. Please try again."
+                        : "Unable to sign in."
                 );
             }
         } finally {
@@ -87,7 +76,7 @@ export default function LoginPage({
         }
     }
 
-    return (
+        return (
         <main className="login-page">
             <div className="login-container">
                 <section className="login-intro">
@@ -97,9 +86,9 @@ export default function LoginPage({
                     </div>
 
                     <div className="login-intro-content">
-            <span className="login-eyebrow">
-              WAREHOUSE MANAGEMENT PLATFORM
-            </span>
+                        <span className="login-eyebrow">
+                            WAREHOUSE MANAGEMENT PLATFORM
+                        </span>
 
                         <h1>
                             Optimize every route.
@@ -136,100 +125,46 @@ export default function LoginPage({
                         </p>
 
                         <form onSubmit={handleLogin} noValidate aria-busy={loading}>
-                            <div className="login-field">
-                                <label htmlFor="login-username">
-                                    Username
-                                </label>
+                            <label htmlFor="login-username">Username</label>
+                            <input
+                                id="login-username"
+                                type="text"
+                                value={username}
+                                autoComplete="username"
+                                onChange={(event) => {
+                                    setUsername(event.target.value);
+                                    setError("");
+                                }}
+                                placeholder="Enter your username"
+                                disabled={loading}
+                                required
+                            />
 
+                            <label htmlFor="login-password">Password</label>
+                            <div className="login-password-field">
                                 <input
-                                    id="login-username"
-                                    name="username"
-                                    type="text"
-                                    value={username}
-                                    autoComplete="username"
-                                    autoCapitalize="none"
-                                    spellCheck={false}
-                                    disabled={loading}
-                                    required
-                                    aria-invalid={Boolean(fieldErrors.username)}
-                                    aria-describedby={
-                                        fieldErrors.username
-                                            ? "login-username-error"
-                                            : undefined
-                                    }
+                                    id="login-password"
+                                    type={showPassword ? "text" : "password"}
+                                    value={password}
+                                    autoComplete="current-password"
                                     onChange={(event) => {
-                                        setUsername(event.target.value);
-                                        setFieldErrors((previous) => ({
-                                            ...previous,
-                                            username: undefined,
-                                        }));
+                                        setPassword(event.target.value);
                                         setError("");
                                     }}
-                                    placeholder="Enter your username"
+                                    placeholder="Enter your password"
+                                    disabled={loading}
+                                    required
                                 />
-
-                                {fieldErrors.username && (
-                                    <span
-                                        id="login-username-error"
-                                        className="login-field-error"
-                                        role="alert"
-                                    >
-                {fieldErrors.username}
-            </span>
-                                )}
-                            </div>
-
-                            <div className="login-field">
-                                <label htmlFor="login-password">
-                                    Password
-                                </label>
-
-                                <div className="login-password-wrapper">
-                                    <input
-                                        id="login-password"
-                                        name="password"
-                                        type={showPassword ? "text" : "password"}
-                                        value={password}
-                                        autoComplete="current-password"
-                                        disabled={loading}
-                                        required
-                                        aria-invalid={Boolean(fieldErrors.password)}
-                                        aria-describedby={
-                                            fieldErrors.password
-                                                ? "login-password-error"
-                                                : undefined
-                                        }
-                                        onChange={(event) => {
-                                            setPassword(event.target.value);
-                                            setFieldErrors((previous) => ({
-                                                ...previous,
-                                                password: undefined,
-                                            }));
-                                            setError("");
-                                        }}
-                                        placeholder="Enter your password"
-                                    />
-
-                                    <button
-                                        type="button"
-                                        className="login-password-toggle"
-                                        disabled={loading}
-                                        aria-controls="login-password"
-                                        onClick={() => setShowPassword((previous) => !previous)}
-                                    >
-                                        {showPassword ? "Hide" : "Show"}
-                                    </button>
-                                </div>
-
-                                {fieldErrors.password && (
-                                    <span
-                                        id="login-password-error"
-                                        className="login-field-error"
-                                        role="alert"
-                                    >
-                {fieldErrors.password}
-            </span>
-                                )}
+                                <button
+                                    className="login-password-toggle"
+                                    type="button"
+                                    aria-controls="login-password"
+                                    aria-pressed={showPassword}
+                                    disabled={loading}
+                                    onClick={() => setShowPassword((visible) => !visible)}
+                                >
+                                    {showPassword ? "Hide" : "Show"}
+                                </button>
                             </div>
 
                             {error && (

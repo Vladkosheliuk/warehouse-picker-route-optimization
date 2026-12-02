@@ -521,3 +521,10 @@
         font-size: 8px;
     }
 }
+
+.rp-impact small {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.5;
+}

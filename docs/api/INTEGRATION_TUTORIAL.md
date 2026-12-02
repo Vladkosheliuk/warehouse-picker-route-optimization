@@ -1,331 +1,444 @@
-# API Integration Tutorial — Warehouse Picker Route Optimization Platform
+# API Integration Tutorial
 
-This tutorial shows how to exercise the local REST API from Windows PowerShell with `curl.exe`. It covers authentication, warehouse creation, map import, user and product lookup, picking-task creation, route comparison, authorization checks, and error handling.
+## 1. Introduction
 
-- **Local API:** `http://localhost:8080`
-- **Production API:** `https://56.228.138.90`
-- **Authorization:** HTTP Basic
-**Reference:** [API Reference](API_REFERENCE.md)
+This tutorial demonstrates a complete warehouse
+picking workflow using the REST API.
 
-## Execution Environment
+The example covers warehouse creation, map import,
+inventory management, task assignment, route calculation
+and picking confirmation.
 
-The application is deployed on AWS EC2 and accessible via HTTPS.
+The tutorial uses HTTP Basic authentication and
+PowerShell.
 
-The examples in this tutorial use the local environment because
-they include operations that create, modify and delete data.
+Run the example against a development or test database,
+not against production data.
 
-Production API availability can be checked at:
-https://56.228.138.90/actuator/health
+## 2. Prerequisites
 
-## 1. Prerequisites
+- Running Spring Boot backend.
+- Configured PostgreSQL database.
+- Existing manager account.
+- Existing active picker account.
+- PowerShell terminal.
 
-- A running Java 21 Spring Boot backend connected to PostgreSQL.
-- A valid `MANAGER` account.
-- An active `PICKER` account for the picker workflow.
-- A seeded warehouse with product stock for task creation and route calculation.
-- The terminal opened in the **repository root**.
+See [Getting Started](GETTING_STARTED.md)
+for application configuration.
 
-Follow [Getting Started](GETTING_STARTED.md) and [Database Setup](../database/DATABASE_SETUP.md) for setup details.
-
-The commands use `curl.exe -u username` without an inline password. Curl prompts for a password instead of recording it in the shell command. Replace example usernames and IDs with values from your environment. Never commit or publish test credentials.
-
-## 2. Check backend availability
+## 3. Configure API Access
 
 ```powershell
-curl.exe -i http://localhost:8080/actuator/health
-```
+$baseUrl = "http://localhost:8080"
 
-A healthy backend returns `200 OK` and a response containing `"status":"UP"`.
+function New-BasicHeaders($credentials) {
+    $password = $credentials.GetNetworkCredential().Password
 
-## 3. Verify authentication behavior
+    $value = "$($credentials.UserName):$password"
 
-```powershell
-curl.exe -i http://localhost:8080/api/auth/me
-```
+    $bytes = [Text.Encoding]::UTF8.GetBytes($value)
 
-Expected: `401 Unauthorized` without credentials.
+    $encoded = [Convert]::ToBase64String($bytes)
 
-Then use your manager login:
-
-```powershell
-curl.exe -u YOUR_MANAGER_USERNAME -i http://localhost:8080/api/auth/me
-```
-
-Expected: `200 OK` with `username` and `role: "MANAGER"`.
-
-The backend uses HTTP Basic, not JWT.
-
-## 4. Review existing warehouses
-
-```powershell
-curl.exe -u YOUR_MANAGER_USERNAME -i http://localhost:8080/api/warehouses
-```
-
-Expected: `200 OK` and a JSON array of warehouses. Record the ID of a **seeded warehouse containing products**, if present, for the route scenario later.
-
-## 5. Create a disposable warehouse
-
-Use the included example file:
-
-[Warehouse Create Example](examples/warehouse-create.json)
-
-```powershell
-curl.exe -u YOUR_MANAGER_USERNAME -i -X POST http://localhost:8080/api/warehouses -H "Content-Type: application/json" --data-binary "@docs/api/examples/warehouse-create.json"
-```
-
-Expected: `201 Created` and a `WarehouseDTO` containing a new database ID.
-
-Set `$warehouseId` to the **actual returned ID**:
-
-```powershell
-$warehouseId = 42  # Replace with the new disposable warehouse ID
-
-curl.exe -u YOUR_MANAGER_USERNAME -i "http://localhost:8080/api/warehouses/$warehouseId"
-```
-
-Expected: `200 OK` and the warehouse details.
-
-## 6. Import and retrieve a warehouse graph
-
-A new warehouse has no graph. Create a minimal graph file in the repository root:
-
-```powershell
-@'
-{
-  "nodes": [
-    {"code": "ENTRY", "type": "ENTRANCE", "x": 0, "y": 0},
-    {"code": "S01", "type": "STORAGE", "x": 10, "y": 0},
-    {"code": "EXIT", "type": "EXIT", "x": 20, "y": 0}
-  ],
-  "edges": [
-    {"from": "ENTRY", "to": "S01", "distanceM": 10, "bidirectional": true},
-    {"from": "S01", "to": "EXIT", "distanceM": 10, "bidirectional": true}
-  ]
+    return @{
+        Authorization = "Basic $encoded"
+        "X-Requested-With" = "XMLHttpRequest"
+    }
 }
-'@ | Set-Content -Encoding UTF8 "warehouse-map-demo.json"
+
+$manager = Get-Credential -Message "Manager credentials"
+
+$managerHeaders = New-BasicHeaders $manager
 ```
 
-Import the graph:
+Verify the account:
 
 ```powershell
-curl.exe -u YOUR_MANAGER_USERNAME -i -X POST "http://localhost:8080/api/warehouses/$warehouseId/map/import" -H "Content-Type: application/json" --data-binary "@warehouse-map-demo.json"
+Invoke-RestMethod `
+    -Uri "$baseUrl/api/auth/me" `
+    -Headers $managerHeaders
 ```
 
-Expected: `201 Created` with `nodes` and `edges`.
+The returned role should be MANAGER.
 
-Retrieve it:
+## 4. Create a Warehouse
+
+Use a unique identifier to avoid conflicts with
+existing test records.
 
 ```powershell
-curl.exe -u YOUR_MANAGER_USERNAME -i "http://localhost:8080/api/warehouses/$warehouseId/map"
+$suffix = [Guid]::NewGuid().ToString("N").Substring(0, 8)
+
+$body = @{
+    name = "Integration Warehouse $suffix"
+    description = "REST API integration example"
+} | ConvertTo-Json
+
+$warehouse = Invoke-RestMethod `
+    -Uri "$baseUrl/api/warehouses" `
+    -Method Post `
+    -Headers $managerHeaders `
+    -ContentType "application/json" `
+    -Body $body
+
+$warehouseId = $warehouse.id
+
+$warehouse
 ```
 
-Expected: `200 OK` and the same graph structure.
+Expected result: HTTP 201 and a warehouse identifier.
 
-A second import into the same warehouse should return `409 Conflict`.
+## 5. Import a Warehouse Map
 
-**Do not use this disposable warehouse for a picking task** unless it also contains product-location stock. The API does not currently expose a complete stock-placement workflow.
-
-## 7. Inspect users and available products
-
-List users:
+Create a small connected warehouse layout.
 
 ```powershell
-curl.exe -u YOUR_MANAGER_USERNAME -i http://localhost:8080/api/users
-```
-
-Select an existing active `PICKER` ID from the JSON response.
-
-List products for an existing **seeded** warehouse, not the newly created empty one:
-
-```powershell
-$seededWarehouseId = 1  # Replace with an actual warehouse containing stock
-
-curl.exe -u YOUR_MANAGER_USERNAME -i "http://localhost:8080/api/catalog/products?warehouseId=$seededWarehouseId"
-```
-
-Expected: `200 OK` with available product IDs, names, weights, and quantities.
-
-If it returns `[]`, use a different seeded warehouse or load test data according to the database setup guide.
-
-## 8. Create an assigned picking task
-
-Use a real active picker ID and product ID from step 7.
-
-This example assumes warehouse `1`, picker `3`, product `1`, and available stock of at least `2` units. Replace the IDs if they differ.
-
-```powershell
-@'
-{
-  "warehouseId": 1,
-  "pickerId": 3,
-  "items": [
-    {"productId": 1, "quantity": 2}
-  ]
+$map = @{
+    nodes = @(
+        @{
+            code = "ENTRY"
+            type = "ENTRANCE"
+            x = 0
+            y = 0
+        },
+        @{
+            code = "S1"
+            type = "STORAGE"
+            x = 0
+            y = 5
+        },
+        @{
+            code = "S2"
+            type = "STORAGE"
+            x = 0
+            y = 10
+        },
+        @{
+            code = "EXIT"
+            type = "EXIT"
+            x = 0
+            y = 15
+        }
+    )
+    edges = @(
+        @{
+            from = "ENTRY"
+            to = "S1"
+            distanceM = 5
+            bidirectional = $true
+        },
+        @{
+            from = "S1"
+            to = "S2"
+            distanceM = 5
+            bidirectional = $true
+        },
+        @{
+            from = "S2"
+            to = "EXIT"
+            distanceM = 5
+            bidirectional = $true
+        }
+    )
 }
-'@ | Set-Content -Encoding UTF8 "picking-task-demo.json"
+
+Invoke-RestMethod `
+    -Uri "$baseUrl/api/warehouses/$warehouseId/map/import" `
+    -Method Post `
+    -Headers $managerHeaders `
+    -ContentType "application/json" `
+    -Body ($map | ConvertTo-Json -Depth 10)
 ```
 
-Ensure `warehouseId`, `pickerId`, and `productId` match the actual values.
+Expected result: HTTP 201.
 
-Then create the task:
+The warehouse now contains an entrance, two storage
+locations and an exit.
+
+## 6. Import Product Inventory
+
+Add two products with different weights.
 
 ```powershell
-curl.exe -u YOUR_MANAGER_USERNAME -i -X POST http://localhost:8080/api/tasks -H "Content-Type: application/json" --data-binary "@picking-task-demo.json"
+$inventory = @{
+    items = @(
+        @{
+            sku = "LAMP-$suffix"
+            name = "Desk Lamp"
+            weightKg = 1.2
+            locationCode = "S1"
+            quantity = 20
+        },
+        @{
+            sku = "CHAIR-$suffix"
+            name = "Office Chair"
+            weightKg = 12.5
+            locationCode = "S2"
+            quantity = 20
+        }
+    )
+}
+
+Invoke-RestMethod `
+    -Uri "$baseUrl/api/catalog/warehouses/$warehouseId/inventory/import" `
+    -Method Post `
+    -Headers $managerHeaders `
+    -ContentType "application/json" `
+    -Body ($inventory | ConvertTo-Json -Depth 10)
 ```
 
-Expected: `201 Created` with `TaskResponse` and task status `ASSIGNED`.
-
-Record the returned task ID; do not assume a fixed value.
-
-## 9. Calculate and compare routes
-
-Set `$taskId` to the actual created task ID:
+Retrieve available products:
 
 ```powershell
-$taskId = 5  # Replace with the actual task ID
+$products = Invoke-RestMethod `
+    -Uri "$baseUrl/api/catalog/products?warehouseId=$warehouseId" `
+    -Headers $managerHeaders
 
-curl.exe -u YOUR_MANAGER_USERNAME -i -X POST "http://localhost:8080/api/routes/calculate/$taskId"
+$products | Format-Table
 ```
 
-Expected when the warehouse has a connected graph, entrance, exit, appropriate product storage locations and stock: `200 OK` with `optimized` and `sShape`.
+## 7. Select a Picker
 
-Inspect these fields:
-
-- `optimized.totalDistanceM` and `sShape.totalDistanceM`.
-- `optimized.loadDistanceKgM` and `sShape.loadDistanceKgM`.
-- `stops` for ordered product collection.
-- `fullPathNodeIds` for the complete warehouse graph path.
-
-Equal metrics are a legitimate result and do not prove either method is better.
-
-This endpoint calculates routes without saving them.
-
-## 10. Verify picker access
-
-Use the username of the picker assigned to the task:
+Retrieve existing user accounts.
 
 ```powershell
-curl.exe -u YOUR_PICKER_USERNAME -i http://localhost:8080/api/tasks/my
+$users = Invoke-RestMethod `
+    -Uri "$baseUrl/api/users" `
+    -Headers $managerHeaders
 
-curl.exe -u YOUR_PICKER_USERNAME -i "http://localhost:8080/api/tasks/$taskId"
+$users |
+    Where-Object {
+        $_.role -eq "PICKER" -and $_.active
+    } |
+    Format-Table id, username, fullName
 ```
 
-Both requests should return `200 OK` for a correctly assigned, active picker.
-
-A picker should not be able to retrieve `/api/users`:
+Select an active test picker whose credentials
+are available.
 
 ```powershell
-curl.exe -u YOUR_PICKER_USERNAME -i http://localhost:8080/api/users
+$pickerId = [long](Read-Host "Picker ID")
 ```
 
-Expected: `403 Forbidden`.
-
-## 11. Start, collect, and complete the task
-
-This part **changes task state**. Use only a disposable test task, not an operational task.
-
-Start:
+## 8. Create a Picking Task
 
 ```powershell
-curl.exe -u YOUR_PICKER_USERNAME -i -X POST "http://localhost:8080/api/tasks/$taskId/start"
+$taskItems = @(
+    $products | ForEach-Object {
+        @{
+            productId = $_.id
+            quantity = 1
+        }
+    }
+)
+
+$request = @{
+    warehouseId = $warehouseId
+    pickerId = $pickerId
+    items = $taskItems
+}
+
+$task = Invoke-RestMethod `
+    -Uri "$baseUrl/api/tasks" `
+    -Method Post `
+    -Headers $managerHeaders `
+    -ContentType "application/json" `
+    -Body ($request | ConvertTo-Json -Depth 10)
+
+$taskId = $task.id
+
+$task
 ```
 
-Expected: `200 OK`, `status: "IN_PROGRESS"`.
+Expected result:
 
-Find the task item `id` and its `requiredQuantity` in the returned JSON.
+- HTTP 201.
+- Task status ASSIGNED.
+- Recommended route prepared during assignment.
 
-For an item requiring two units, create a request file:
+## 9. Calculate and Compare Routes
 
 ```powershell
-@'
-{"quantity": 2}
-'@ | Set-Content -Encoding UTF8 "collect-demo.json"
+$comparison = Invoke-RestMethod `
+    -Uri "$baseUrl/api/routes/calculate/$taskId" `
+    -Method Post `
+    -Headers $managerHeaders
+
+$comparison | ConvertTo-Json -Depth 20
 ```
 
-Then use the real item ID:
+The result contains the recommended route,
+route metrics and the S-shape comparison
+when available.
+
+Equal results between the routing strategies
+are valid for simple warehouse layouts.
+
+This example is intended to demonstrate API
+integration rather than algorithm superiority.
+
+## 10. Authenticate as the Picker
 
 ```powershell
-$itemId = 11  # Replace with the actual task item ID
+$picker = Get-Credential -Message "Assigned picker credentials"
 
-curl.exe -u YOUR_PICKER_USERNAME -i -X POST "http://localhost:8080/api/tasks/$taskId/items/$itemId/collect" -H "Content-Type: application/json" --data-binary "@collect-demo.json"
+$pickerHeaders = New-BasicHeaders $picker
 ```
 
-Expected: `200 OK` and an updated `collectedQuantity`.
-
-When all task items have been collected:
+Retrieve assigned tasks:
 
 ```powershell
-curl.exe -u YOUR_PICKER_USERNAME -i -X POST "http://localhost:8080/api/tasks/$taskId/complete"
+Invoke-RestMethod `
+    -Uri "$baseUrl/api/tasks/my" `
+    -Headers $pickerHeaders
 ```
 
-Expected: `200 OK`, task status `COMPLETED`.
+The newly assigned task should be included
+in the response.
 
-Completion before all required quantities have been collected returns `409 Conflict`.
-
-## 12. Check common error responses
-
-### Unauthenticated access
+## 11. Start the Picking Task
 
 ```powershell
-curl.exe -i http://localhost:8080/api/tasks
+Invoke-RestMethod `
+    -Uri "$baseUrl/api/tasks/$taskId/start" `
+    -Method Post `
+    -Headers $pickerHeaders
 ```
 
-Expected: `401 Unauthorized`.
+Expected task status: IN_PROGRESS.
 
-### Insufficient manager permissions
+## 12. Restore the Saved Route
 
 ```powershell
-curl.exe -u YOUR_PICKER_USERNAME -i http://localhost:8080/api/users
+$state = Invoke-RestMethod `
+    -Uri "$baseUrl/api/tasks/$taskId/route" `
+    -Headers $pickerHeaders
+
+$state | ConvertTo-Json -Depth 20
 ```
 
-Expected: `403 Forbidden`.
+The response contains:
 
-### Unknown task
+- Current picking task.
+- Persistent route identifier.
+- Current picking step.
+- Selected route.
+- Warehouse navigation graph.
+
+The route should already exist because it was
+prepared during task assignment.
+
+## 13. Confirm Picking Stops
+
+Use the saved route identifier and the current
+picking step.
+
+The route contains product collection stops
+followed by the final exit.
 
 ```powershell
-curl.exe -u YOUR_MANAGER_USERNAME -i "http://localhost:8080/api/tasks/999999999"
+$routeId = $state.route.routeId
+
+$step = $state.route.step
+
+$stops = @($state.route.comparison.optimized.stops)
+
+while ($step -lt ($stops.Count - 1)) {
+
+    $stop = $stops[$step]
+
+    Write-Host "Collect quantity:" $stop.quantity
+    Write-Host "Product ID:" $stop.productId
+    Write-Host "Storage node:" $stop.nodeId
+
+    Read-Host "Press Enter to confirm collection"
+
+    $confirmation = @{
+        routeId = $routeId
+        stopOrder = $step + 1
+    } | ConvertTo-Json
+
+    $result = Invoke-RestMethod `
+        -Uri "$baseUrl/api/tasks/$taskId/route/confirm" `
+        -Method Post `
+        -Headers $pickerHeaders `
+        -ContentType "application/json" `
+        -Body $confirmation
+
+    $step = $result.step
+}
 ```
 
-Expected: `404 Not Found`.
+Each accepted confirmation updates the collected
+quantity and advances the picking progress.
 
-### Repeated map import
+A repeated confirmation of an earlier stop is
+rejected rather than counted again.
+
+## 14. Complete the Task
+
+After all products have been collected and the
+picker has reached the exit:
 
 ```powershell
-curl.exe -u YOUR_MANAGER_USERNAME -i -X POST "http://localhost:8080/api/warehouses/$warehouseId/map/import" -H "Content-Type: application/json" --data-binary "@warehouse-map-demo.json"
+Invoke-RestMethod `
+    -Uri "$baseUrl/api/tasks/$taskId/complete" `
+    -Method Post `
+    -Headers $pickerHeaders
 ```
 
-Expected: `409 Conflict`.
+Expected task status: COMPLETED.
 
-Security-filter errors may return an empty body.
+## 15. Verify the Final Task State
 
-Business and Bean Validation errors generally contain `timestamp`, `status`, `error`, `message`, and `path`. Field validation can also include `fieldErrors`.
-
-## 13. Cleanup
-
-Do **not** delete seeded warehouses or test accounts relied on by frontend E2E tests.
-
-The disposable warehouse created in step 5 now contains map nodes and edges, so a direct warehouse `DELETE` may fail due to foreign key constraints.
-
-Leave it as test data or clean up its dependent records with an authorized database maintenance process in an isolated environment.
-
-Locally created JSON example files can be deleted after testing:
+Retrieve the task using the manager account:
 
 ```powershell
-Remove-Item -ErrorAction SilentlyContinue warehouse-map-demo.json, picking-task-demo.json, collect-demo.json
+$completed = Invoke-RestMethod `
+    -Uri "$baseUrl/api/tasks/$taskId" `
+    -Headers $managerHeaders
+
+$completed | ConvertTo-Json -Depth 10
 ```
 
-## 14. Export and validate OpenAPI
+Verify that:
 
-With the backend running, execute **from the repository root**:
+- The task status is COMPLETED.
+- Collected quantities equal required quantities.
+- The completion timestamp is present.
+
+## 16. Verify Access Restrictions
+
+Attempt to access a manager-only endpoint using
+the picker account:
 
 ```powershell
-Invoke-WebRequest -Uri "http://localhost:8080/v3/api-docs.yaml" -OutFile "docs/api/openapi.yaml"
-
-npx --yes @redocly/cli@latest lint docs/api/openapi.yaml
+Invoke-RestMethod `
+    -Uri "$baseUrl/api/users" `
+    -Headers $pickerHeaders
 ```
 
-The OpenAPI 3.1 document has been validated locally with zero errors and zero warnings as of the current documentation work.
+Expected result: HTTP 403.
 
-This is a schema/documentation check, not a substitute for exercising endpoint behavior or security tests.
+This demonstrates that backend authorization is
+enforced independently of frontend navigation.
 
-For complete endpoint and data-model definitions, see [API Reference](API_REFERENCE.md).
+## 17. Test Data and Cleanup
+
+The created warehouse, products, task and route
+records are retained in the test database.
+
+A warehouse with dependent records cannot be
+removed through the normal deletion operation.
+
+Use a disposable database for repeated integration
+experiments. Do not remove related production data
+to clean up a tutorial execution.
+
+## 18. Related Documentation
+
+- [API Reference](API_REFERENCE.md)
+- [Getting Started](GETTING_STARTED.md)
+- [OpenAPI Specification](openapi.yaml)
+- [Database Schema](../database/DATABASE_SCHEMA.md)
+- [Automated Testing](../testing/AUTOMATED_TESTING.md)

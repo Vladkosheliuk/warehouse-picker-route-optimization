@@ -273,3 +273,42 @@
 .login-form-container button[type="submit"]:hover:not(:disabled) {
     background: #3458c9;
 }
+
+.login-password-field {
+    position: relative;
+    width: 100%;
+}
+
+.login-form-container .login-password-field input {
+    width: 100%;
+    padding-right: 65px;
+    box-sizing: border-box;
+}
+
+.login-form-container form .login-password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 16px;
+    transform: translateY(-50%);
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 4px;
+    background: transparent;
+    border: none;
+    color: #4263d8;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.login-form-container form .login-password-toggle:hover {
+    background: transparent;
+    color: #2948b8;
+}
+
+.login-form-container form .login-password-toggle:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

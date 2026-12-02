@@ -122,9 +122,23 @@ public class OpenApiConfig {
                             }
 
                             case "create" -> {
-                                addError(responses, "400", "Invalid task data or duplicate product");
-                                addError(responses, "404", "Warehouse, picker or product not found");
-                                addError(responses, "409", "Insufficient product stock");
+                                addError(
+                                        responses,
+                                        "400",
+                                        "Invalid task data, duplicate product or invalid route data"
+                                );
+
+                                addError(
+                                        responses,
+                                        "404",
+                                        "Warehouse, picker or product not found"
+                                );
+
+                                addError(
+                                        responses,
+                                        "409",
+                                        "Insufficient product stock or route preparation conflict"
+                                );
                             }
 
                             case "start" -> {
@@ -133,12 +147,23 @@ public class OpenApiConfig {
                             }
 
                             case "collect" -> {
-                                addError(responses, "400",
-                                        "Invalid quantity or item does not belong to the task");
-                                addError(responses, "404",
-                                        "Picking task or task item not found");
-                                addError(responses, "409",
-                                        "Invalid task state or collected quantity exceeds required quantity");
+                                addError(
+                                        responses,
+                                        "400",
+                                        "Invalid quantity or item does not belong to the task"
+                                );
+
+                                addError(
+                                        responses,
+                                        "404",
+                                        "Picking task or task item not found"
+                                );
+
+                                addError(
+                                        responses,
+                                        "409",
+                                        "Invalid task state, excessive quantity or saved route conflict"
+                                );
                             }
 
                             case "complete" -> {
@@ -154,11 +179,23 @@ public class OpenApiConfig {
                             }
 
                             case "assign" -> {
-                                addError(responses, "400",
-                                        "Invalid picker data or selected user is not an active picker");
-                                addError(responses, "404", "Picking task or picker not found");
-                                addError(responses, "409",
-                                        "Only new or assigned tasks can be assigned");
+                                addError(
+                                        responses,
+                                        "400",
+                                        "Invalid picker or route calculation data"
+                                );
+
+                                addError(
+                                        responses,
+                                        "404",
+                                        "Picking task or picker not found"
+                                );
+
+                                addError(
+                                        responses,
+                                        "409",
+                                        "Invalid task status or route preparation conflict"
+                                );
                             }
 
                             case "getById" ->
@@ -225,4 +262,101 @@ public class OpenApiConfig {
                         )
         );
     }
+
+
+    @Bean
+    public OpenApiCustomizer browserAuthenticationDocumentation() {
+        return openApi -> {
+
+            openApi.getComponents().addSecuritySchemes(
+                    "cookieAuth",
+                    new SecurityScheme()
+                            .type(SecurityScheme.Type.APIKEY)
+                            .in(SecurityScheme.In.COOKIE)
+                            .name("PICKER_ACCESS")
+                            .description(
+                                    "JWT stored in an HttpOnly authentication cookie. " +
+                                            "Issued after successful browser login."
+                            )
+            );
+
+            openApi.getComponents().addSecuritySchemes(
+                    "csrfToken",
+                    new SecurityScheme()
+                            .type(SecurityScheme.Type.APIKEY)
+                            .in(SecurityScheme.In.HEADER)
+                            .name("X-XSRF-TOKEN")
+                            .description(
+                                    "CSRF token obtained from GET /api/auth/csrf. " +
+                                            "The corresponding CSRF cookie must also be present."
+                            )
+            );
+
+            openApi.setSecurity(List.of(
+                    new SecurityRequirement()
+                            .addList("basicAuth"),
+
+                    new SecurityRequirement()
+                            .addList("cookieAuth")
+            ));
+
+            if (openApi.getPaths() == null) {
+                return;
+            }
+
+            openApi.getPaths().forEach((path, pathItem) -> {
+
+                pathItem.readOperationsMap().forEach((method, operation) -> {
+
+                    if ("/api/auth/csrf".equals(path)) {
+                        operation.setSecurity(List.of());
+                        return;
+                    }
+
+                    if ("/api/auth/login".equals(path)) {
+                        operation.setSecurity(List.of(
+                                new SecurityRequirement()
+                                        .addList("csrfToken")
+                        ));
+
+                        return;
+                    }
+
+                    if ("/api/auth/logout".equals(path)) {
+                        operation.setSecurity(List.of(
+                                new SecurityRequirement()
+                                        .addList("cookieAuth")
+                                        .addList("csrfToken")
+                        ));
+
+                        return;
+                    }
+
+                    if (!path.startsWith("/api/")) {
+                        return;
+                    }
+
+                    boolean modifiesData = switch (method) {
+                        case POST, PUT, PATCH, DELETE -> true;
+                        default -> false;
+                    };
+
+                    SecurityRequirement browserSecurity =
+                            new SecurityRequirement()
+                                    .addList("cookieAuth");
+
+                    if (modifiesData) {
+                        browserSecurity.addList("csrfToken");
+                    }
+
+                    operation.setSecurity(List.of(
+                            new SecurityRequirement()
+                                    .addList("basicAuth"),
+                            browserSecurity
+                    ));
+                });
+            });
+        };
+    }
+
 }
