@@ -193,10 +193,24 @@ The completion scenario requires an isolated test
 database and is enabled through the
 E2E_ALLOW_TASK_COMPLETION environment variable.
 
-The previous verified execution on December 2, 2026,
-contained three successful browser tests.
+### Verified Results
 
-The extended suite contains five scenarios.
+Verification date: December 3, 2026.
+
+| Metric | Result |
+|---|---|
+| Browser | Chromium |
+| Total tests | 5 |
+| Passed | 5 |
+| Failed | 0 |
+| Skipped | 0 |
+| Execution time | 5.8 seconds |
+
+All five browser tests passed in GitHub Actions
+against a temporary PostgreSQL 17 database.
+
+The test report is available in the
+[GitHub Actions workflow](https://github.com/Vladkosheliuk/warehouse-picker-route-optimization/actions/runs/47066632893).
 
 ## 8. Manual Browser Verification
 

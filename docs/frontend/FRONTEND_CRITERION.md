@@ -98,14 +98,17 @@ unintended repeated operations.
 The frontend is verified using Vitest,
 React Testing Library and Playwright.
 
-The local verification on December 3, 2026,
-contains 146 successful frontend tests.
+Verification date: December 3, 2026.
 
-The Playwright suite contains five browser scenarios.
-Three scenarios passed in the previous verified
-execution on December 2, 2026.
+| Verification | Result |
+|---|---|
+| Frontend automated tests | 146 / 146 passed |
+| Playwright browser tests | 5 / 5 passed |
+| Production build | Successful |
+| GitHub Actions | All checks passed |
 
-The production build was successfully verified.
+Browser tests were executed against a temporary
+PostgreSQL database in GitHub Actions.
 
 Detailed coverage results and test execution
 instructions are available in:
