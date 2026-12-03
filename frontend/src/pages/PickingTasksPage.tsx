@@ -39,19 +39,23 @@ interface DraftItem {
     quantity: string;
 }
 
-function ManagerPickingTasksPage({
-                                     credentials,
-                                     role,
-                                 }: Props) {
+function ManagerPickingTasksPage({credentials, role}: Props) {
     const manager = role === "MANAGER";
 
     const [tasks, setTasks] = useState<PickingTask[]>([]);
     const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
     const [pickers, setPickers] = useState<WarehouseUser[]>([]);
     const [products, setProducts] = useState<ProductOption[]>([]);
+    const [productsLoading, setProductsLoading] = useState(false);
+    const [loadedWarehouseId, setLoadedWarehouseId] = useState("");
 
     const [warehouseId, setWarehouseId] = useState("");
     const [pickerId, setPickerId] = useState("");
+
+    const productsReady =
+        warehouseId !== "" &&
+        loadedWarehouseId === warehouseId &&
+        !productsLoading;
 
     const [draftItems, setDraftItems] = useState<DraftItem[]>([
         {productId: "", quantity: "1"},
@@ -140,28 +144,42 @@ function ManagerPickingTasksPage({
     }, [credentials, manager]);
 
     useEffect(() => {
+        setProducts([]);
+        setLoadedWarehouseId("");
+
         if (!manager || !warehouseId) {
-            setProducts([]);
+            setProductsLoading(false);
             return;
         }
 
         let active = true;
+
+        setProductsLoading(true);
 
         listAvailableProducts(
             Number(warehouseId),
             credentials
         )
             .then((result) => {
-                if (active) setProducts(result);
+                if (!active) return;
+
+                setProducts(result);
+                setLoadedWarehouseId(warehouseId);
             })
             .catch((cause: unknown) => {
+                if (!active) return;
+
+                setProducts([]);
+
+                setError(
+                    cause instanceof Error
+                        ? cause.message
+                        : "Unable to load available products."
+                );
+            })
+            .finally(() => {
                 if (active) {
-                    setProducts([]);
-                    setError(
-                        cause instanceof Error
-                            ? cause.message
-                            : "Unable to load available products."
-                    );
+                    setProductsLoading(false);
                 }
             });
 
@@ -208,7 +226,12 @@ function ManagerPickingTasksPage({
     ) {
         event.preventDefault();
 
-        if (busy) return;
+        if (busy || loading) return;
+
+        if (!productsReady) {
+            setError("Wait until warehouse products are loaded.");
+            return;
+        }
 
         const selectedWarehouseId = Number(warehouseId);
         const selectedPickerId = Number(pickerId);
@@ -232,6 +255,11 @@ function ManagerPickingTasksPage({
             )
         ) {
             setError("Select a warehouse, picker and valid products.");
+            return;
+        }
+
+        if (lines.some((line) => !products.some((product) => product.id === line.productId))) {
+            setError("Select products from the current warehouse.");
             return;
         }
 
@@ -326,9 +354,9 @@ function ManagerPickingTasksPage({
     return (
         <div className="tasks-page">
             <div className="page-heading">
-        <span className="eyebrow">
-          {manager ? "MANAGER WORKSPACE" : "PICKER WORKSPACE"}
-        </span>
+                <span className="eyebrow">
+                    {manager ? "MANAGER WORKSPACE" : "PICKER WORKSPACE"}
+                </span>
 
                 <h1>
                     {manager ? "Picking Tasks" : "My Picking Tasks"}
@@ -383,11 +411,22 @@ function ManagerPickingTasksPage({
                         <select
                             id="task-warehouse"
                             value={warehouseId}
+                            disabled={busy || loading}
                             onChange={(event) => {
-                                setWarehouseId(event.target.value);
+                                const nextWarehouseId = event.target.value;
+                                if (nextWarehouseId === warehouseId) return;
+
+                                setProducts([]);
+                                setLoadedWarehouseId("");
+                                setProductsLoading(true);
+                                setWarehouseId(nextWarehouseId);
+
                                 setDraftItems([
                                     {productId: "", quantity: "1"},
                                 ]);
+
+                                setError("");
+                                setSuccess("");
                             }}
                             required
                         >
@@ -408,6 +447,7 @@ function ManagerPickingTasksPage({
                         <select
                             id="task-picker"
                             value={pickerId}
+                            disabled={busy || loading}
                             onChange={(event) =>
                                 setPickerId(event.target.value)
                             }
@@ -422,10 +462,16 @@ function ManagerPickingTasksPage({
 
                         <h3>Products to collect</h3>
 
-                        {products.length === 0 && (
+                        {productsLoading && (
+                            <p className="tasks-note" role="status">
+                                Loading warehouse products...
+                            </p>
+                        )}
+
+                        {productsReady && products.length === 0 && (
                             <p className="tasks-note">
                                 No stocked products found in this warehouse.
-                                Choose Demo Warehouse or add inventory first.
+                                Choose another warehouse or add inventory first.
                             </p>
                         )}
 
@@ -433,6 +479,7 @@ function ManagerPickingTasksPage({
                             <div className="tasks-line-editor" key={index}>
                                 <select
                                     aria-label={`Product ${index + 1}`}
+                                    disabled={!productsReady || products.length === 0 || busy || loading}
                                     value={item.productId}
                                     onChange={(event) =>
                                         updateDraftItem(
@@ -444,7 +491,7 @@ function ManagerPickingTasksPage({
                                     required
                                 >
                                     <option value="">Select product</option>
-                                    {products.map((product) => (
+                                    {productsReady && products.map((product) => (
                                         <option
                                             key={product.id}
                                             value={product.id}
@@ -457,6 +504,7 @@ function ManagerPickingTasksPage({
 
                                 <input
                                     aria-label={`Quantity ${index + 1}`}
+                                    disabled={!productsReady || products.length === 0 || busy || loading}
                                     type="number"
                                     min="1"
                                     step="1"
@@ -478,7 +526,7 @@ function ManagerPickingTasksPage({
                                             previous.filter((_, i) => i !== index)
                                         )
                                     }
-                                    disabled={draftItems.length === 1}
+                                    disabled={!productsReady || busy || loading || draftItems.length === 1}
                                 >
                                     Remove
                                 </button>
@@ -495,7 +543,7 @@ function ManagerPickingTasksPage({
                                         {productId: "", quantity: "1"},
                                     ])
                                 }
-                                disabled={products.length === 0}
+                                disabled={!productsReady || products.length === 0 || busy || loading}
                             >
                                 + Add product
                             </button>
@@ -506,6 +554,7 @@ function ManagerPickingTasksPage({
                                 disabled={
                                     busy ||
                                     loading ||
+                                    !productsReady ||
                                     !warehouseId ||
                                     !pickerId ||
                                     products.length === 0
@@ -521,9 +570,9 @@ function ManagerPickingTasksPage({
             <section className="tasks-panel">
                 <div className="tasks-panel-header">
                     <div>
-            <span className="eyebrow">
-              {manager ? "ALL ORDERS" : "MY ASSIGNED ORDERS"}
-            </span>
+                        <span className="eyebrow">
+                            {manager ? "ALL ORDERS" : "MY ASSIGNED ORDERS"}
+                        </span>
                         <h2>Task list</h2>
                     </div>
 
@@ -582,8 +631,8 @@ function ManagerPickingTasksPage({
                                         </div>
 
                                         <span className="tasks-status">
-                      {task.status.replaceAll("_", " ")}
-                    </span>
+                                            {task.status.replaceAll("_", " ")}
+                                        </span>
                                     </div>
 
                                     <div className="tasks-products">
@@ -600,10 +649,10 @@ function ManagerPickingTasksPage({
                                                     <div>
                                                         <strong>{item.productName}</strong>
                                                         <span>
-                              {item.sku} · Collected{" "}
+                                                            {item.sku} · Collected{" "}
                                                             {item.collectedQuantity}/
                                                             {item.requiredQuantity}
-                            </span>
+                                                        </span>
                                                     </div>
 
                                                     {!manager &&
@@ -843,7 +892,7 @@ function ManagerPickingTasksPage({
 
 export default function PickingTasksPage(props: Props) {
     if (props.role === "PICKER") {
-        return <PickerWorkspace credentials={props.credentials}/>;
+        return <PickerWorkspace credentials={props.credentials} />;
     }
 
     return <ManagerPickingTasksPage {...props} />;

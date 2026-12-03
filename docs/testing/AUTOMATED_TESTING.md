@@ -67,6 +67,16 @@ Algorithm tests verify:
 - Walking distance and load-distance calculations.
 - Selection of lighter products under equal travel conditions.
 
+RouteRecommendationTest verifies:
+
+- S-shape selection when both route metrics are equal.
+- Optimized route selection when walking distance decreases.
+- Optimized route selection when load-distance decreases.
+- Rejection of routes that increase walking distance.
+- Rejection of routes that increase load-distance.
+- Selection of a feasible route when the baseline is unavailable.
+- Baseline selection when the optimized route is unavailable.
+
 ### Business Logic
 
 Service tests verify warehouse management, inventory
@@ -105,18 +115,23 @@ prevent test data from affecting subsequent scenarios.
 
 ## 6. Verified Backend Test Results
 
-Verification date: December 2, 2026.
+Verification date: December 3, 2026.
 
 | Metric | Result |
 |---|---:|
-| Total tests | 192 |
-| Passed | 192 |
+| Total tests | 199 |
+| Passed | 199 |
 | Failures | 0 |
 | Errors | 0 |
 | Skipped | 0 |
 
 All backend tests completed successfully in the
 recorded local test execution.
+
+The Maven clean verify command completed with
+BUILD SUCCESS, including JaCoCo coverage verification.
+
+All configured coverage thresholds were satisfied.
 
 ## 7. Code Coverage
 
@@ -130,7 +145,7 @@ thresholds of 70% for instructions and branches.
 | Metric | Required | Measured |
 |---|---:|---:|
 | Instruction coverage | 70% | 90% |
-| Branch coverage | 70% | 79% |
+| Branch coverage | 70% | 80% |
 
 Both measured values exceed the configured thresholds.
 
@@ -140,15 +155,15 @@ Both measured values exceed the configured thresholds.
 |---|---:|---:|
 | service | 93% | 82% |
 | controller | 53% | 50% |
-| algorithm | 94% | 80% |
+| algorithm | 94% | 81% |
 | dto | 73% | N/A |
-| config | 93% | 67% |
+| config | 93% | 70% |
 | entity | 89% | N/A |
 | mapper | 8% | 0% |
 | security | 98% | 82% |
 | exception | 100% | 100% |
 | application root package | 37% | N/A |
-| **Overall** | **90%** | **79%** |
+| **Overall** | **90%** | **80%** |
 
 The highest coverage is concentrated in the routing
 algorithms, business services and security components.

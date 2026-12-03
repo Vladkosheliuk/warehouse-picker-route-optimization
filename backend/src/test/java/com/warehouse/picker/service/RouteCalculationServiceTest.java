@@ -254,7 +254,7 @@ class RouteCalculationServiceTest {
         assertSame(route, comparison.sShape());
 
         assertEquals(
-                RouteRecommendation.Source.OPTIMIZED,
+                RouteRecommendation.Source.S_SHAPE,
                 comparison.recommendedAlgorithm()
         );
 

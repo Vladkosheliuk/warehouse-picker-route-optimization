@@ -1,6 +1,8 @@
 import {useEffect, useMemo, useState} from "react";
 import type {Credentials} from "../api/client";
 import PickerWorkspace from "./PickerWorkspace";
+import {getInventory} from "../api/inventory";
+import type {InventoryItem} from "../types/inventory";
 import {
     percentImprovement,
     kpiStatus,
@@ -310,6 +312,144 @@ function RouteJourney({
                 </div>
             </details>
         </>
+    );
+}
+
+function RouteInputs({
+                         task,
+                         credentials,
+                     }: {
+    task: PickingTask;
+    credentials: Credentials;
+}) {
+    const [inventory, setInventory] =
+        useState<InventoryItem[] | null>(null);
+
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let active = true;
+
+        setInventory(null);
+        setError("");
+
+        void getInventory(task.warehouseId, credentials)
+            .then((items) => {
+                if (active) setInventory(items);
+            })
+            .catch(() => {
+                if (active) {
+                    setError("Unable to load product weights.");
+                }
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [task.warehouseId, credentials]);
+
+    const weights = new Map(
+        (inventory ?? []).map((item) => [
+            item.productId,
+            item.weightKg,
+        ])
+    );
+
+    const totalWeight = task.items.every(
+        (item) => weights.has(item.productId)
+    )
+        ? task.items.reduce(
+            (sum, item) =>
+                sum + (weights.get(item.productId) ?? 0)
+                * item.requiredQuantity,
+            0
+        )
+        : null;
+
+    function formatWeight(weight: number) {
+        return new Intl.NumberFormat("en-US", {
+            maximumFractionDigits: 3,
+        }).format(weight);
+    }
+
+    return (
+        <div className="rp-inputs">
+            <h3>Route inputs</h3>
+
+            {inventory === null && !error && (
+                <p role="status">Loading product weights...</p>
+            )}
+
+            {error && <p role="alert">{error}</p>}
+
+            <div className="rp-inputs-table-wrap">
+                <table className="rp-inputs-table">
+                    <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Quantity</th>
+                        <th>Unit weight</th>
+                        <th>Total weight</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+                    {task.items.map((item) => {
+                        const weight = weights.get(item.productId);
+
+                        return (
+                            <tr key={item.id}>
+                                <td>{item.productName}</td>
+                                <td>{item.requiredQuantity}</td>
+                                <td>
+                                    {weight === undefined
+                                        ? "—"
+                                        : `${formatWeight(weight)} kg`}
+                                </td>
+                                <td>
+                                    {weight === undefined
+                                        ? "—"
+                                        : `${formatWeight(
+                                            weight * item.requiredQuantity
+                                        )} kg`}
+                                </td>
+                            </tr>
+                        );
+                    })}
+                    </tbody>
+                </table>
+            </div>
+
+            <div className="rp-inputs-summary">
+                <span>Total order weight</span>
+                <strong>
+                    {totalWeight === null
+                        ? "Unavailable"
+                        : `${formatWeight(totalWeight)} kg`}
+                </strong>
+            </div>
+
+            <div className="rp-inputs-summary">
+                <span>Load-weighting coefficient</span>
+                <strong>0.1 (fixed)</strong>
+            </div>
+
+            <p className="rp-helper">
+                Product weight influences the cost of carrying
+                items between picking locations. Order quantities,
+                storage locations and warehouse connections also
+                affect the calculated route.
+            </p>
+
+            <p className="rp-helper">
+                Configure product weights in{" "}
+                <a href="#/inventory">Products &amp; Inventory</a>
+                {" "}before creating an order in{" "}
+                <a href="#/tasks">Picking Tasks</a>.
+                Products used in active orders are protected from
+                conflicting inventory changes.
+            </p>
+        </div>
     );
 }
 
@@ -694,10 +834,16 @@ function ManagerRoutePlannerPage({
                                         <span>Products</span>
 
                                         <strong>
-                                            {selectedTask.items.length} types
+                                            {selectedTask.items.length} {selectedTask.items.length === 1 ? "type" : "types"}
                                         </strong>
                                     </div>
                                 </div>
+
+                                <RouteInputs
+                                    key={selectedTask.id}
+                                    task={selectedTask}
+                                    credentials={credentials}
+                                />
 
                                 <button
                                     type="button"
@@ -840,11 +986,10 @@ function ManagerRoutePlannerPage({
 
                             {usesBaselineFallback && (
                                 <p className="rp-helper">
-                                    No alternative route satisfying both
-                                    performance criteria was found.
-                                    The S-shape route is recommended
-                                    to avoid increasing walking distance
-                                    or load-distance.
+                                    The S-shape route is recommended because
+                                    no alternative route provides a measurable
+                                    improvement without increasing walking
+                                    distance or load-distance.
                                 </p>
                             )}
 

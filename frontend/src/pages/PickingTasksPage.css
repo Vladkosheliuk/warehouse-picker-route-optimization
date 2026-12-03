@@ -253,3 +253,33 @@
         flex-direction: column;
     }
 }
+
+@media (max-width: 720px) {
+    .tasks-panel,
+    .tasks-form,
+    .tasks-line-editor,
+    .tasks-card {
+        min-width: 0;
+    }
+
+    .tasks-line-editor {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tasks-form select,
+    .tasks-form input,
+    .tasks-line-editor button {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .tasks-actions > * {
+        max-width: 100%;
+    }
+
+    .tasks-actions select {
+        min-width: 0;
+    }
+}
