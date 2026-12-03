@@ -99,11 +99,16 @@ forms and user interactions.
 
 ## 5. Application Navigation
 
-Navigation is implemented using React state and
-conditional component rendering.
+Navigation uses hash-based URLs and React state.
+Each main application page has its own URL,
+allowing direct access, page reloads and navigation
+using the browser's Back and Forward buttons.
 
-The application does not require a separate
-HTML document for each page.
+The application remains a single-page application
+and does not require separate HTML documents.
+
+On screens up to 700 pixels wide, the sidebar
+collapses into an expandable navigation menu.
 
 Available navigation options depend on the
 authenticated user's role.
@@ -140,7 +145,7 @@ Application state is managed using React hooks.
 | State | Responsibility |
 |---|---|
 | Authentication | Current user and application role |
-| Navigation | Selected application page |
+| Navigation | Selected page synchronized with the URL and mobile menu state |
 | Forms | Input values and validation errors |
 | API data | Warehouses, products, users and tasks |
 | Request state | Loading, saving and error indicators |
@@ -223,6 +228,22 @@ the received graph and picking sequence.
 The Route Planner displays the results of
 the weight-aware optimizer and the S-shape baseline.
 
+Before calculating a route, the interface displays:
+
+- Products included in the selected order.
+- Required product quantities.
+- Weight per product unit.
+- Total weight of each order item.
+- Total order weight.
+- Fixed load-weighting coefficient of 0.1.
+
+Product weights are configured in Products & Inventory,
+while required quantities are defined during task creation.
+The interface provides links to both application pages.
+
+Product and inventory changes that conflict with active
+picking tasks are restricted by the backend.
+
 The comparison includes:
 
 - Total walking distance.
@@ -230,6 +251,15 @@ The comparison includes:
 - Percentage difference between route metrics.
 - Achievement of the defined KPI targets.
 - Recommended picking sequence.
+
+The optimized route is recommended when at least
+one metric improves without worsening the other.
+
+When both metrics are equal or the alternative route
+worsens either metric, the S-shape route is recommended.
+
+If the S-shape baseline is unavailable, a feasible
+optimized route can still be recommended.
 
 KPI calculations are separated into utility functions.
 
@@ -246,6 +276,18 @@ validation messages and operation results.
 
 Invalid quantities, missing fields and incorrect
 storage locations are rejected.
+
+When a manager changes the selected warehouse,
+previously loaded products and draft order items
+are cleared.
+
+Product selection and order submission remain
+disabled until the product list for the selected
+warehouse has been loaded successfully.
+
+Outdated API responses are ignored, and selected
+products are validated against the current warehouse
+before the order is submitted.
 
 Confirmation dialogs are used for selected actions
 that require user approval.

@@ -129,3 +129,216 @@ test("picker can access assigned tasks without manager controls", async ({
         page.getByText("Access denied.")
     ).toHaveCount(0);
 });
+
+test("warehouse change clears previous products and prevents premature submission", async ({ page }) => {
+    const navigation = await login(page, "MANAGER");
+
+    await page.route(
+        (url) => url.pathname === "/api/warehouses",
+        async (route) => {
+            await route.fulfill({
+                json: [
+                    { id: 101, name: "Warehouse A", description: "" },
+                    { id: 102, name: "Warehouse B", description: "" },
+                ],
+            });
+        }
+    );
+
+    let releaseProducts!: () => void;
+
+    const delayedProducts = new Promise<void>((resolve) => {
+        releaseProducts = resolve;
+    });
+
+    await page.route(
+        (url) => url.pathname === "/api/catalog/products",
+        async (route) => {
+            const url = new URL(route.request().url());
+            const warehouseId = url.searchParams.get("warehouseId");
+
+            if (warehouseId === "102") {
+                await delayedProducts;
+
+                await route.fulfill({
+                    json: [
+                        {
+                            id: 202,
+                            sku: "B-001",
+                            name: "Product B",
+                            weightKg: 2,
+                            availableQuantity: 10,
+                        },
+                    ],
+                });
+                return;
+            }
+
+            await route.fulfill({
+                json: [
+                    {
+                        id: 201,
+                        sku: "A-001",
+                        name: "Product A",
+                        weightKg: 1,
+                        availableQuantity: 10,
+                    },
+                ],
+            });
+        }
+    );
+
+    try {
+        await navigation
+            .getByRole("button", { name: /Picking Tasks/i })
+            .click();
+
+        const warehouse = page.locator("#task-warehouse");
+        const product = page.getByLabel("Product 1", { exact: true });
+
+        const submit = page.getByRole("button", {
+            name: "Create picking task",
+            exact: true,
+        });
+
+        await expect(warehouse).toHaveValue("101");
+        await expect(product.locator('option[value="201"]')).toHaveCount(1);
+
+        await product.selectOption("201");
+
+        await warehouse.selectOption("102");
+
+        await expect(product).toBeDisabled();
+        await expect(submit).toBeDisabled();
+        await expect(product).toHaveValue("");
+        await expect(product.locator('option[value="201"]')).toHaveCount(0);
+
+        await expect(
+            page.getByText("Loading warehouse products...")
+        ).toBeVisible();
+
+        releaseProducts();
+
+        await expect(product).toBeEnabled();
+        await expect(product.locator('option[value="202"]')).toHaveCount(1);
+        await expect(product.locator('option[value="201"]')).toHaveCount(0);
+
+        await product.selectOption("202");
+        await expect(submit).toBeEnabled();
+    } finally {
+        releaseProducts();
+    }
+});
+
+test("picker can complete an assigned picking order", async ({ page }) => {
+    test.skip(
+        process.env.E2E_ALLOW_TASK_COMPLETION !== "true",
+        "Requires a dedicated test database"
+    );
+
+    test.setTimeout(60000);
+
+    const navigation = await login(page, "PICKER");
+
+    await navigation
+        .getByRole("button", { name: /My Picking Tasks/i })
+        .click();
+
+    const order = page.locator(".pw-order")
+        .filter({ hasText: "ASSIGNED" })
+        .first();
+
+    await expect(order).toBeVisible();
+
+    const orderText = await order.innerText();
+    const orderId = orderText.match(/Order #(\d+)/)?.[1];
+
+    expect(orderId).toBeDefined();
+
+    await order.click();
+
+    await page.getByRole("button", {
+        name: "Start task",
+        exact: true,
+    }).click();
+
+    const buildButton = page.getByRole("button", {
+        name: "Build picking route",
+        exact: true,
+    });
+
+    const confirmCollection = page.getByRole("button", {
+        name: "Confirm collection",
+        exact: true,
+    });
+
+    await expect(
+        buildButton.or(confirmCollection)
+    ).toBeVisible();
+
+    if (await buildButton.isVisible()) {
+        await buildButton.click();
+    }
+
+    await expect(confirmCollection).toBeEnabled();
+
+    const pickingStops = await page.locator(".pw-step").count() - 1;
+
+    expect(pickingStops).toBeGreaterThan(0);
+
+    for (let index = 0; index < pickingStops; index++) {
+        await expect(confirmCollection).toBeEnabled();
+        await confirmCollection.click();
+    }
+
+    await expect(
+        page.getByRole("heading", {
+            name: "All products collected",
+            exact: true,
+        })
+    ).toBeVisible();
+
+    await expect(
+        page.getByRole("heading", {
+            name: "Proceed to exit",
+            exact: true,
+        })
+    ).toBeVisible();
+
+    await page.getByRole("button", {
+        name: "Complete task",
+        exact: true,
+    }).click();
+
+    await page.getByRole("dialog")
+        .getByRole("button", {
+            name: "Complete task",
+            exact: true,
+        })
+        .click();
+
+    await expect(
+        page.getByText(`Task #${orderId} completed successfully.`)
+    ).toBeVisible();
+
+    const response = await page.request.get("/api/tasks/my");
+
+    expect(response.ok()).toBe(true);
+
+    const tasks = await response.json();
+
+    expect(tasks).toContainEqual(
+        expect.objectContaining({
+            id: Number(orderId),
+            status: "COMPLETED",
+        })
+    );
+
+    await navigation
+        .getByRole("button", { name: "Completed Orders" })
+        .click();
+
+    await expect(
+        page.getByText(`Order #${orderId}`, { exact: true })
+    ).toBeVisible();
+});

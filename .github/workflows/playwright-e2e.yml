@@ -150,6 +150,7 @@ jobs:
         working-directory: frontend
         env:
           NODE_OPTIONS: --dns-result-order=ipv4first
+          E2E_ALLOW_TASK_COMPLETION: "true"
         run: npm run test:e2e
 
       - name: Upload browser test reports

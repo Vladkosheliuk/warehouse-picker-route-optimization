@@ -1169,3 +1169,67 @@ button:focus-visible {
     transition: none;
   }
 }
+
+.mobile-menu-toggle {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .sidebar {
+    box-sizing: border-box;
+  }
+
+  .mobile-menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 15px;
+    border: 1px solid #2b3950;
+    border-radius: 9px;
+    background: #20314c;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .mobile-menu-toggle span {
+    font-size: 19px;
+  }
+
+  .side-nav {
+    display: none;
+    flex-direction: column;
+    margin-top: 12px;
+    width: 100%;
+  }
+
+  .side-nav.is-open {
+    display: flex;
+  }
+
+  .nav-button {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .brand-mark {
+    flex-shrink: 0;
+  }
+
+  .topbar {
+    gap: 12px;
+  }
+
+  .breadcrumb {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .topbar-right {
+    flex-shrink: 0;
+  }
+}

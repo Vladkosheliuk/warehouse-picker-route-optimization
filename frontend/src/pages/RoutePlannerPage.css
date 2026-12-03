@@ -528,3 +528,65 @@
     font-size: 12px;
     line-height: 1.5;
 }
+
+.rp-inputs {
+    margin-bottom: 20px;
+    padding: 18px;
+    border: 1px solid #e5eaf2;
+    border-radius: 12px;
+}
+
+.rp-inputs h3 {
+    margin: 0 0 16px;
+    font-size: 15px;
+    color: #17263d;
+}
+
+.rp-inputs-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.rp-inputs-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    color: #34455d;
+}
+
+.rp-inputs-table th,
+.rp-inputs-table td {
+    padding: 12px 8px;
+    text-align: left;
+    border-bottom: 1px solid #e5eaf2;
+}
+
+.rp-inputs-table th {
+    color: #75859d;
+    font-size: 11px;
+}
+
+.rp-inputs-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    font-size: 13px;
+    color: #34455d;
+}
+
+.rp-inputs a {
+    color: #4169e1;
+    font-weight: 600;
+}
+
+@media (max-width: 700px) {
+    .rp-inputs {
+        padding: 12px;
+    }
+
+    .rp-inputs-summary {
+        flex-wrap: wrap;
+    }
+}

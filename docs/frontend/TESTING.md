@@ -40,7 +40,7 @@ running application.
 
 ## 4. Automated Test Results
 
-Verification date: December 2, 2026.
+Verification date: December 3, 2026.
 
 | Test File | Tests |
 |---|---:|
@@ -132,10 +132,10 @@ Test files and TypeScript declaration files are excluded.
 
 | Metric | Coverage |
 |---|---:|
-| Statements | 54.42% |
-| Branches | 49.49% |
-| Functions | 49.23% |
-| Lines | 55.41% |
+| Statements | 52.81% |
+| Branches | 47.60% |
+| Functions | 47.53% |
+| Lines | 54.05% |
 
 These values include source files that are not directly
 executed by the component and utility tests.
@@ -148,11 +148,11 @@ executed by the component and utility tests.
 | auth.ts | 81.25% | 37.50% | 81.25% |
 | LoginPage.tsx | 97.36% | 89.65% | 100% |
 | ManagerDashboard.tsx | 92.50% | 78.78% | 92.10% |
-| PickerDashboard.tsx | 93.33% | 83.33% | 98.30% |
-| PickerWorkspace.tsx | 59.91% | 62.44% | 60.27% |
+| PickerDashboard.tsx | 93.33% | 83.33% | 98.48% |
+| PickerWorkspace.tsx | 59.91% | 62.44% | 60.45% |
 | ProductsInventoryPage.tsx | 87.11% | 79.85% | 87.30% |
 | WarehousesPage.tsx | 97.08% | 88.23% | 99.23% |
-| WarehouseMapsPage.tsx | 88.18% | 84.58% | 89.52% |
+| WarehouseMapsPage.tsx | 88.18% | 84.58% | 89.71% |
 | routeKpi.ts | 100% | 100% | 100% |
 
 Several application pages and API modules are not
@@ -174,21 +174,29 @@ in a real browser environment.
 
 The current automated scenarios are:
 
-| Scenario | Result |
+| Scenario | Test file |
 |---|---|
-| Picker JWT session survives reload and is revoked on logout | Passed |
-| Manager can access tasks and calculate a route | Passed |
-| Picker can access assigned tasks without manager controls | Passed |
+| Picker JWT session survives reload and is revoked on logout | jwt-auth.spec.ts |
+| Manager can access tasks and calculate a route | warehouse-workflows.spec.ts |
+| Picker can access assigned tasks without manager controls | warehouse-workflows.spec.ts |
+| Warehouse change clears previous products and prevents premature submission | warehouse-workflows.spec.ts |
+| Picker can complete an assigned picking order | warehouse-workflows.spec.ts |
 
-Verified result:
+The warehouse switching test uses a delayed API
+response to verify that outdated products are cleared
+and order submission is disabled during loading.
 
-- Browser: Chromium.
-- Tests: 3.
-- Passed: 3.
-- Failed: 0.
-- Total execution time: 11.6 seconds.
+The order completion test verifies the picking workflow
+from task selection to completion and order history.
 
-Verification date: December 2, 2026.
+The completion scenario requires an isolated test
+database and is enabled through the
+E2E_ALLOW_TASK_COMPLETION environment variable.
+
+The previous verified execution on December 2, 2026,
+contained three successful browser tests.
+
+The extended suite contains five scenarios.
 
 ## 8. Manual Browser Verification
 
@@ -207,6 +215,14 @@ The checked workflows included:
 - Task completion.
 - Data persistence after backend restart.
 - Creation and authentication of picker accounts.
+- Direct access to pages using hash-based URLs.
+- Browser Back and Forward navigation.
+- Page restoration after browser reload.
+- Responsive navigation on narrow screens.
+- Warehouse switching under a slow network connection.
+- Display of product weights and total order weight.
+- Route recommendation when both metrics are equal.
+- Route recommendation when optimization improves the metrics.
 
 Manual functional verification does not replace
 automated testing or formal usability evaluation.
@@ -261,6 +277,7 @@ using existing test accounts:
 | E2E_MANAGER_PASSWORD | Test manager password |
 | E2E_PICKER_USERNAME | Test picker username |
 | E2E_PICKER_PASSWORD | Test picker password |
+| E2E_ALLOW_TASK_COMPLETION | Enables order completion testing in an isolated test database when set to true |
 
 The test database must contain a warehouse,
 product inventory and a suitable picking task.
@@ -272,6 +289,18 @@ development server on port 5173.
 
 ```powershell
 npm run test:e2e
+```
+
+The task completion scenario is skipped by default
+during local execution.
+
+GitHub Actions enables this scenario against a
+temporary PostgreSQL database.
+
+To list available browser tests without executing them:
+
+```powershell
+npx playwright test --list
 ```
 
 To open the HTML report:
@@ -297,7 +326,7 @@ The output is generated in:
 `frontend/dist/`
 
 The production build was successfully verified on
-December 2, 2026.
+December 3, 2026.
 
 ## 11. Continuous Integration
 

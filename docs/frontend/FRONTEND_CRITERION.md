@@ -23,7 +23,10 @@ managers and order pickers.
 | Single-page application | Conditional page rendering | App.tsx |
 | Component architecture | Separate pages and reusable components | src/pages, src/components |
 | Technology justification | Description of selected technologies | Frontend README |
-| Navigation | State-based, role-specific navigation | App.tsx |
+| Navigation | Hash-based URLs and role-specific navigation | App.tsx |
+| Responsive navigation | Expandable mobile navigation menu | App.tsx, App.css |
+| Form consistency | Warehouse-specific product loading and submission validation | PickingTasksPage.tsx |
+| Route inputs | Product quantities, weights and fixed optimization coefficient | RoutePlannerPage.tsx |
 | State management | React hooks | App.tsx and page components |
 | Backend integration | REST API and shared HTTP client | src/api |
 | Authentication | JWT cookie sessions and CSRF handling | auth.ts, client.ts, LoginPage.tsx |
@@ -95,9 +98,12 @@ unintended repeated operations.
 The frontend is verified using Vitest,
 React Testing Library and Playwright.
 
-The latest recorded local test execution
-contains 146 successful frontend tests
-and 3 successful end-to-end tests.
+The local verification on December 3, 2026,
+contains 146 successful frontend tests.
+
+The Playwright suite contains five browser scenarios.
+Three scenarios passed in the previous verified
+execution on December 2, 2026.
 
 The production build was successfully verified.
 

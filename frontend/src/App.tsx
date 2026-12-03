@@ -30,6 +30,24 @@ type Page =
     | "completed"
     | "about";
 
+const pages: readonly Page[] = [
+    "dashboard",
+    "planner",
+    "warehouses",
+    "maps",
+    "inventory",
+    "users",
+    "tasks",
+    "completed",
+    "about",
+];
+
+function readPageFromUrl(): Page {
+    const path = window.location.hash.slice(2);
+
+    return pages.find((page) => page === path) ?? "dashboard";
+}
+
 function AboutAlgorithms() {
     return (
         <>
@@ -167,7 +185,32 @@ function AboutAlgorithms() {
 }
 
 export default function App() {
-    const [page, setPage] = useState<Page>("dashboard");
+    const [page, setActivePage] = useState<Page>(readPageFromUrl);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+    const setPage = useCallback((nextPage: Page) => {
+        const hash = `#/${nextPage}`;
+
+        if (window.location.hash !== hash) {
+            window.location.hash = hash;
+        }
+
+        setActivePage(nextPage);
+        setMobileMenuOpen(false);
+    }, []);
+
+    useEffect(() => {
+        function handleNavigation() {
+            setActivePage(readPageFromUrl());
+            setMobileMenuOpen(false);
+        }
+
+        window.addEventListener("hashchange", handleNavigation);
+
+        return () => {
+            window.removeEventListener("hashchange", handleNavigation);
+        };
+    }, []);
 
     const [credentials, setCredentials] =
         useState<Credentials | null>(null);
@@ -185,7 +228,6 @@ export default function App() {
         resetSessionClient();
         setCredentials(null);
         setCurrentUser(null);
-        setPage("dashboard");
         setLogoutError("");
     }, []);
 
@@ -261,7 +303,10 @@ export default function App() {
                 onAuthenticated={(_loginCredentials, user) => {
                     setCredentials({username: user.username});
                     setCurrentUser(user);
-                    setPage("dashboard");
+
+                    if (!window.location.hash.startsWith("#/")) {
+                        setPage("dashboard");
+                    }
                 }}
             />
         );
@@ -299,12 +344,27 @@ export default function App() {
                     </div>
                 </div>
 
+                <button
+                    type="button"
+                    className="mobile-menu-toggle"
+                    aria-expanded={mobileMenuOpen}
+                    aria-controls="main-navigation"
+                    onClick={() => setMobileMenuOpen((open) => !open)}
+                >
+                    <span aria-hidden="true">
+                        {mobileMenuOpen ? "✕" : "☰"}
+                    </span>
+
+                    {mobileMenuOpen ? "Close menu" : "Menu"}
+                </button>
+
                 <div className="sidebar-label">
                     WORKSPACE
                 </div>
 
                 <nav
-                    className="side-nav"
+                    id="main-navigation"
+                    className={`side-nav ${mobileMenuOpen ? "is-open" : ""}`}
                     aria-label="Main navigation"
                 >
                     <button

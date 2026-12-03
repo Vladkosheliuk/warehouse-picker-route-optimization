@@ -141,7 +141,15 @@ Products stored at the same location are grouped to avoid unnecessary movement b
 
 The S-shape strategy serves as the baseline for evaluating route quality.
 
-The optimized route is recommended when neither walking distance nor load-distance exceeds the corresponding baseline value. Otherwise, the S-shape route is selected.
+The optimized route is recommended when at least one
+of the two metrics improves without worsening the other.
+
+The S-shape route is selected when both metrics are
+equal or when the optimized route increases either
+walking distance or load-distance.
+
+KPI targets are used for performance evaluation
+rather than as mandatory recommendation thresholds.
 
 If the S-shape baseline cannot produce a feasible route, a valid optimized route can still be recommended without reporting unavailable comparison metrics.
 

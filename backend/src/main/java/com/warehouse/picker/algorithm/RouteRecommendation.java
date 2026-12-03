@@ -32,7 +32,13 @@ public final class RouteRecommendation {
             RouteOptimizer.RouteResult baseline,
             RouteOptimizer.RouteResult candidate
     ) {
-        if (noRegression(baseline, candidate)) {
+        if (noRegression(baseline, candidate)
+                && (baseline == null
+                || candidate.totalDistanceM()
+                .compareTo(baseline.totalDistanceM()) < 0
+                || candidate.loadDistanceKgM()
+                .compareTo(baseline.loadDistanceKgM()) < 0)) {
+
             return new Decision(
                     candidate,
                     Source.OPTIMIZED
