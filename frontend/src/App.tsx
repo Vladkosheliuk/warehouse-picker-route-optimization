@@ -520,9 +520,6 @@ export default function App() {
                     </div>
 
                     <div className="topbar-right">
-                        <span className="environment-label">
-                            LOCAL ENVIRONMENT
-                        </span>
 
                         <button
                             className="logout-button"

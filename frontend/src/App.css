@@ -168,13 +168,6 @@
   gap: 20px;
 }
 
-.environment-label {
-  color: #8b98ab;
-  font-size: 10px;
-  letter-spacing: 1px;
-  font-weight: 800;
-}
-
 .logout-button {
   background: #f0f3f9;
   color: #334563;
@@ -768,10 +761,6 @@ button:focus-visible {
   .topbar {
     height: 60px;
     padding: 0 18px;
-  }
-
-  .environment-label {
-    display: none;
   }
 
   .main-content {
