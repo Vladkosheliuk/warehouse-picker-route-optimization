@@ -1,0 +1,50 @@
+name: Container smoke test
+
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'docker-compose.yml'
+      - 'compose*.yaml'
+      - '.env.example'
+      - '.github/workflows/container-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      INITIAL_MANAGER_USERNAME: ci_manager
+      INITIAL_MANAGER_FULL_NAME: CI Manager
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare disposable credentials and TLS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp .env.example .env.container
+          for name in POSTGRES_PASSWORD INITIAL_MANAGER_PASSWORD; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
+          done
+          mkdir -p docker/tls
+          docker run --rm --mount "type=bind,source=$(pwd)/docker/tls,target=/certs" alpine:3.22 sh -c 'apk add --no-cache openssl && openssl req -x509 -nodes -newkey rsa:2048 -days 365 -keyout /certs/localhost.key -out /certs/localhost.crt -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" && chown 101:101 /certs/localhost.key && chmod 600 /certs/localhost.key'
+      - name: Start fresh local Compose stack
+        run: |
+          docker compose --env-file .env.container -p pickerroute-ci -f docker-compose.yml -f compose.local.yaml config --quiet
+          docker compose --env-file .env.container -p pickerroute-ci -f docker-compose.yml -f compose.local.yaml up --build -d --wait --wait-timeout 240
+      - name: Verify HTTPS, manager and persistent volume
+        run: |
+          curl -kfsS https://localhost:8443/actuator/health | jq -e '.status == "UP"'
+          curl -kfsS -u "$INITIAL_MANAGER_USERNAME:$INITIAL_MANAGER_PASSWORD" https://localhost:8443/api/users | jq -e 'any(.[]; .username == "ci_manager" and .role == "MANAGER")'
+          docker volume inspect pickerroute-ci_postgres_data >/dev/null
+      - name: Stop disposable stack
+        if: always()
+        run: |
+          docker compose --env-file .env.container -p pickerroute-ci -f docker-compose.yml -f compose.local.yaml down -v

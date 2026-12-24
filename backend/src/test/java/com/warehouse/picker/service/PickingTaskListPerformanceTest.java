@@ -1,5 +1,6 @@
 package com.warehouse.picker.service;
 
+import com.warehouse.picker.entity.Role;
 import com.warehouse.picker.entity.PickingTask;
 import com.warehouse.picker.entity.PickingTaskItem;
 import com.warehouse.picker.entity.Product;
@@ -24,8 +25,6 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import com.warehouse.picker.dto.PickingTaskDto.CollectRequest;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
@@ -109,10 +108,10 @@ class PickingTaskListPerformanceTest {
         when(users.findByUsername("picker")).thenReturn(Optional.of(picker));
         when(tasks.findByIdForUpdate(5L)).thenReturn(Optional.of(task));
         when(tasks.hasSavedPickingRoute(5L)).thenReturn(true);
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(IllegalStateException.class,
                 () -> service.collect(5L, 11L, new CollectRequest(1),
                         new UsernamePasswordAuthenticationToken("picker", "test")));
-        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals("Use the saved route to confirm picking stops", error.getMessage());
         verifyNoInteractions(taskItems);
     }
 
@@ -120,7 +119,7 @@ class PickingTaskListPerformanceTest {
         User user = new User();
         ReflectionTestUtils.setField(user, "id", 7L);
         user.setUsername("picker");
-        user.setRole("PICKER");
+        user.setRole(Role.PICKER);
         return user;
     }
 

@@ -1,0 +1,23 @@
+# Use with docker-compose.yml for a self-contained local test environment.
+services:
+  postgres:
+    extends:
+      file: compose.database.yaml
+      service: postgres
+    networks:
+      - application-network
+
+  backend:
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?Set local database name}
+      DB_USERNAME: ${POSTGRES_USER:?Set local database username}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set local database password}
+      FLYWAY_USERNAME: ${POSTGRES_USER:?Set local database username}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:?Set local database password}
+      SPRING_FLYWAY_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

@@ -35,7 +35,7 @@ RUN groupadd --system --gid 10001 warehouse \
         --no-create-home warehouse
 
 COPY --from=build --chown=10001:10001 \
-    /build/target/backend-0.0.1-SNAPSHOT.jar app.jar
+    /build/target/*.jar app.jar
 
 USER 10001:10001
 

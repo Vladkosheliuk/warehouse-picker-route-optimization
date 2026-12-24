@@ -1,5 +1,6 @@
 package com.warehouse.picker.service;
 
+import com.warehouse.picker.dto.WarehouseMapDTO.NodeType;
 import com.warehouse.picker.algorithm.RouteOptimizer;
 import com.warehouse.picker.algorithm.RouteRecommendation;
 import com.warehouse.picker.algorithm.SShapeRoutePlanner;
@@ -72,10 +73,10 @@ public class RouteCalculationService {
         Long taskId = task.getId();
         Long warehouseId = task.getWarehouse().getId();
         WarehouseNode entrance = nodes.stream()
-                .filter(node -> "ENTRANCE".equals(node.getNodeType()))
+                .filter(node -> NodeType.ENTRANCE.name().equals(node.getNodeType()))
                 .findFirst().orElseThrow(() -> new IllegalStateException("Warehouse has no entrance"));
         WarehouseNode exit = nodes.stream()
-                .filter(node -> "EXIT".equals(node.getNodeType()))
+                .filter(node -> NodeType.EXIT.name().equals(node.getNodeType()))
                 .findFirst().orElseThrow(() -> new IllegalStateException("Warehouse has no exit"));
         if (taskItems.isEmpty()) {
             throw new IllegalStateException("Picking task contains no items");
@@ -151,9 +152,14 @@ public class RouteCalculationService {
                         ? RouteRecommendation.Source.S_SHAPE
                         : RouteRecommendation.Source.OPTIMIZED;
 
-        log.debug("Route task={} inventory_ms={} optimization_ms={}",
-                taskId, (inventoryLoaded - loadStarted) / 1_000_000,
-                (System.nanoTime() - optimizationStarted) / 1_000_000);
+        log.atInfo()
+                .addKeyValue("event", "route_calculated")
+                .addKeyValue("task_id", taskId)
+                .addKeyValue("warehouse_id", warehouseId)
+                .addKeyValue("algorithm", source.name())
+                .addKeyValue("inventory_ms", (inventoryLoaded - loadStarted) / 1_000_000)
+                .addKeyValue("optimization_ms", (System.nanoTime() - optimizationStarted) / 1_000_000)
+                .log("Picking route calculated");
 
         return new RouteComparison(taskId, warehouseId, recommendation.route(), sShape, source);
     }

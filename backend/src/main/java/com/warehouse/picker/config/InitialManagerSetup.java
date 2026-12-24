@@ -1,5 +1,6 @@
 package com.warehouse.picker.config;
 
+import com.warehouse.picker.entity.Role;
 import com.warehouse.picker.entity.User;
 import com.warehouse.picker.repository.UserRepository;
 import org.springframework.boot.ApplicationArguments;
@@ -42,7 +43,7 @@ public class InitialManagerSetup implements ApplicationRunner {
             );
         }
 
-        if (!userRepository.findByRole("MANAGER").isEmpty()) {
+        if (!userRepository.findByRole(Role.MANAGER).isEmpty()) {
             return;
         }
 
@@ -50,7 +51,7 @@ public class InitialManagerSetup implements ApplicationRunner {
         manager.setUsername(username);
         manager.setPasswordHash(passwordEncoder.encode(password));
         manager.setFullName(fullName);
-        manager.setRole("MANAGER");
+        manager.setRole(Role.MANAGER);
         manager.setActive(true);
 
         userRepository.save(manager);

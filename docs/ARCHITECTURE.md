@@ -297,6 +297,11 @@ of frontend navigation.
 Centralized exception handling converts application
 exceptions into appropriate HTTP responses.
 
+Domain exceptions are mapped to HTTP responses by the
+global exception handler. Unexpected errors are reported
+using Problem Details, without exposing internal
+exception details to the client.
+
 Request validation, missing resources and business
 conflicts are reported through the API.
 

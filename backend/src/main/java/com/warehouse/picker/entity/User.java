@@ -23,8 +23,9 @@ public class User {
             length = 150)
     private String fullName;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 30)
-    private String role;
+    private Role role;
 
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
@@ -64,11 +65,11 @@ public class User {
         this.fullName = fullName;
     }
 
-    public String getRole(){
+    public Role getRole(){
         return role;
     }
 
-    public void setRole(String role){
+    public void setRole(Role role){
         this.role = role;
     }
 

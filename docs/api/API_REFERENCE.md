@@ -754,6 +754,7 @@ The API uses standard HTTP status codes.
 | 403 | Insufficient permissions or CSRF rejection |
 | 404 | Resource not found |
 | 409 | Business rule or application state conflict |
+| 500 | Unexpected internal server error |
 
 Application error responses use the documented
 ApiError model where applicable.
@@ -771,6 +772,11 @@ Example:
 ```
 
 Validation responses may also include fieldErrors.
+
+Unexpected server errors handled by the global exception
+handler return an HTTP 500 response using Problem Details
+(application/problem+json). Internal exception details
+are recorded in server logs rather than exposed to clients.
 
 Authentication and authorization failures may return
 an empty response body.
