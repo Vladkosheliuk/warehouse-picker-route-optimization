@@ -6,6 +6,11 @@ services:
 
     image: warehouse-picker-backend:1.0
     restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
 
     environment:
       DB_URL: ${DB_URL:?Set database URL}
@@ -15,6 +20,9 @@ services:
       FLYWAY_USERNAME: ${FLYWAY_USERNAME:-}
       FLYWAY_PASSWORD: ${FLYWAY_PASSWORD:-}
       SPRING_FLYWAY_ENABLED: "false"
+      INITIAL_MANAGER_USERNAME: ${INITIAL_MANAGER_USERNAME:-}
+      INITIAL_MANAGER_PASSWORD: ${INITIAL_MANAGER_PASSWORD:-}
+      INITIAL_MANAGER_FULL_NAME: ${INITIAL_MANAGER_FULL_NAME:-}
 
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0"
 
@@ -40,6 +48,11 @@ services:
 
     image: warehouse-picker-frontend:1.0
     restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
 
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-8443}:8443"

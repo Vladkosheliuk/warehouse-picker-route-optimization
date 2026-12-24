@@ -91,7 +91,7 @@ Default connection settings:
 | Parameter | Value |
 |---|---|
 | Host | localhost |
-| Port | 5432 |
+| Port | 5432 by default (configurable via POSTGRES_PORT) |
 | Database | warehouse_picker |
 | Initial database owner | warehouse_owner |
 
@@ -100,6 +100,9 @@ Example local JDBC URL:
 ```text
 jdbc:postgresql://localhost:5432/warehouse_picker
 ```
+If POSTGRES_PORT is changed, use the configured port
+when connecting from the host machine.
+The internal PostgreSQL container port remains 5432.
 
 The database owner is used for initial schema creation and security configuration.
 
@@ -149,8 +152,7 @@ the actual database owner.
 Flyway creates and validates the database schema during
 backend startup when migrations are enabled.
 
-Migrations are disabled in the containerized application
-because it connects to an existing initialized database.
+Migrations are disabled in the main application Compose configuration because it connects to an existing initialized database. To start both application containers with a fresh local database and automatic migrations, follow the [Docker Quick Start](../../README.md#docker-quick-start).
 
 The migration files are located in:
 

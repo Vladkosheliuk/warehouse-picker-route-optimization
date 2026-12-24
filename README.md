@@ -5,6 +5,40 @@ order-picking application developed as a Bachelor's project.
 
 **Live application:** [PickerRoute](https://56.228.138.90/)
 
+## Docker Quick Start
+
+Requires Docker Engine/Desktop and Docker Compose v2 with BuildKit. Run commands from the repository root.
+
+1. Copy the example environment file: `cp .env.example .env.container` (Linux/macOS) or `Copy-Item .env.example .env.container` (PowerShell).
+2. For a fresh local database, edit `.env.container`: choose a local `POSTGRES_PASSWORD` and set all three optional `INITIAL_MANAGER_*` values to create your first manager (password at least 12 characters). The local configuration uses the `POSTGRES_*` values instead of the example Supabase credentials.
+3. Generate the local TLS certificate with the command for your OS in the [Containerization Guide](docs/CONTAINERIZATION.md#local-https-certificate).
+4. Build and start the three containers with one command:
+
+```sh
+docker compose --env-file .env.container -p pickerroute-local -f docker-compose.yml -f compose.local.yaml up --build -d --wait --wait-timeout 240
+```
+
+Open [https://localhost:8443/](https://localhost:8443/) and sign in with the manager configured in step 2. A self-signed certificate is used only for local testing, so the browser may display a trust warning. Flyway initializes the local PostgreSQL schema automatically; create warehouses and products through the manager workspace.
+
+To stop the local stack while retaining data:
+
+```sh
+docker compose --env-file .env.container -p pickerroute-local -f docker-compose.yml -f compose.local.yaml down
+```
+
+Do not add `-v` unless you intend to delete the local database.
+The default PostgreSQL host port is 5432.
+If this port is already in use, set POSTGRES_PORT
+to another available port, for example 5433.
+
+For the existing initialized Supabase database, instead configure the `DB_*` values with restricted application credentials, generate the same local certificate, and use only the main Compose file:
+
+```sh
+docker compose --env-file .env.container -p pickerroute-container up --build -d --wait
+```
+
+The backend and frontend are stateless: there are no uploads or application data stored in their containers. The main Compose file therefore needs no named volumes; it has only a read-only TLS bind mount. Supabase persists production data externally. In the local mode, PostgreSQL uses the named volume `postgres_data` and the backend waits for its health check before migrations run. The local database owner is used only for development/testing; production uses restricted credentials. The AWS EC2 deployment is independent of these local Compose modes.
+
 ## Project Overview
 
 The platform supports warehouse managers and pickers
@@ -178,26 +212,7 @@ For production configuration, see
 
 ### Running with Docker
 
-Docker Compose runs the backend and frontend as separate
-containers connected to the existing PostgreSQL database.
-
-Configure `.env.container` and generate the local TLS
-certificate as described in the
-[Containerization Guide](docs/CONTAINERIZATION.md).
-
-Build and start the application:
-
-```powershell
-docker compose --env-file .env.container -p pickerroute-container up --build -d --wait
-```
-
-The application is available at https://localhost:8443/.
-
-Stop the containers:
-
-```powershell
-docker compose --env-file .env.container -p pickerroute-container stop
-```
+Follow the [Docker Quick Start](#docker-quick-start) for a local PostgreSQL database or an existing Supabase database. See the [Containerization Guide](docs/CONTAINERIZATION.md) for additional verification and shutdown commands.
 
 ### Containerization Assessment
 

@@ -11,7 +11,7 @@ services:
 - Spring Boot backend.
 - React frontend served by Nginx.
 
-PostgreSQL is hosted externally on Supabase.
+In the main Compose configuration, PostgreSQL is hosted externally on Supabase. An alternative local configuration (`compose.local.yaml`) runs PostgreSQL in a container using `compose.database.yaml`.
 
 The containerized environment is independent of the existing
 AWS EC2 deployment. Both environments can connect to the
@@ -70,6 +70,8 @@ of the container lifecycle.
 | `.env.example` | Environment configuration template |
 | `.env.container` | Local environment configuration |
 | `docker/tls/` | Local TLS certificate and private key |
+| `compose.database.yaml` | Standalone PostgreSQL with named data volume |
+| `compose.local.yaml` | Local database overlay for the full application |
 
 The environment file containing credentials and the local
 TLS directory are excluded from version control.
@@ -81,7 +83,7 @@ TLS directory are excluded from version control.
 The backend uses a multi-stage Docker build.
 
 The build stage uses `eclipse-temurin:21-jdk-jammy`
-to compile the application and package the executable JAR.
+to compile the application and package the executable JAR. The runtime stage copies the single packaged `target/*.jar` as `app.jar`, so changing the Maven version does not require changing the Dockerfile.
 
 The runtime stage uses `eclipse-temurin:21-jre-jammy`.
 It contains the Java runtime, application JAR and curl
@@ -157,8 +159,7 @@ Spring Boot is configured for graceful shutdown.
 The frontend mounts the local TLS certificate directory
 as a read-only volume.
 
-A PostgreSQL data volume is not required in this environment
-because database storage is managed externally by Supabase.
+The backend and frontend are stateless and do not store uploaded files. A PostgreSQL data volume is not required in the main configuration because database storage is managed externally by Supabase. The local stack uses the `postgres_data` named volume for PostgreSQL and starts the backend only after PostgreSQL passes its health check. Container logs use the Docker `local` driver with rotation (10 MB per file, up to 3 files per container).
 
 ## 6. Environment Configuration
 
@@ -172,9 +173,11 @@ Database credentials are supplied through environment variables.
 | FLYWAY_USERNAME | Optional migration username |
 | FLYWAY_PASSWORD | Optional migration password |
 | FRONTEND_PORT | Local HTTPS port, default 8443 |
+| POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD | Local PostgreSQL database name, user and password |
+| POSTGRES_PORT | Local PostgreSQL host port, default 5432 |
+| INITIAL_MANAGER_USERNAME, INITIAL_MANAGER_PASSWORD, INITIAL_MANAGER_FULL_NAME | Optional initial manager; set all three, with a password of at least 12 characters |
 
-Flyway is disabled in the containerized configuration
-to prevent automatic migrations against the existing database.
+Flyway is disabled in the main Compose configuration to prevent automatic migrations against the existing external database. It is enabled in the local configuration to initialize the fresh PostgreSQL database automatically.
 
 Hibernate continues to validate the database schema.
 
@@ -190,7 +193,7 @@ in [Database Setup](database/DATABASE_SETUP.md).
 
 - Docker Engine or Docker Desktop.
 - Docker Compose with BuildKit support.
-- Access to an initialized PostgreSQL database.
+- Access to an initialized PostgreSQL database for external mode, or an available PostgreSQL host port (5432 by default, configurable through POSTGRES_PORT).
 - Internet access for image downloads and Supabase connectivity.
 
 Recommended resources for local execution:
@@ -216,6 +219,15 @@ Do not commit the configured environment file.
 
 ### Local HTTPS Certificate
 
+Generate once before starting either Compose mode. On Linux and macOS, from the repository root:
+
+```sh
+mkdir -p docker/tls
+docker run --rm --mount "type=bind,source=$(pwd)/docker/tls,target=/certs" alpine:3.22 sh -c 'apk add --no-cache openssl && openssl req -x509 -nodes -newkey rsa:2048 -days 365 -keyout /certs/localhost.key -out /certs/localhost.crt -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" && chown 101:101 /certs/localhost.key && chmod 600 /certs/localhost.key'
+```
+
+On Windows PowerShell:
+
 Create the local certificate directory:
 
 ```powershell
@@ -238,6 +250,25 @@ The browser may display a certificate trust warning.
 
 The existing production deployment uses a separate
 HTTPS certificate.
+
+### Local PostgreSQL Stack
+
+Copy `.env.example` to `.env.container`, select a local `POSTGRES_PASSWORD`, and set the three `INITIAL_MANAGER_*` values for the first login. Generate the TLS certificate above. The local overlay reuses `compose.database.yaml`, connects PostgreSQL to the application network, and configures Flyway and backend startup dependencies. The local database account is an owner for development/testing only.
+
+```sh
+docker compose --env-file .env.container -p pickerroute-local -f docker-compose.yml -f compose.local.yaml config --quiet
+docker compose --env-file .env.container -p pickerroute-local -f docker-compose.yml -f compose.local.yaml up --build -d --wait --wait-timeout 240
+docker compose --env-file .env.container -p pickerroute-local -f docker-compose.yml -f compose.local.yaml ps
+```
+
+The `postgres_data` volume survives `down` (without `-v`). Stop the stack with:
+
+```sh
+docker compose --env-file .env.container -p pickerroute-local -f docker-compose.yml -f compose.local.yaml down
+```
+
+If another local database is already using port 5432,
+configure a different host port through POSTGRES_PORT. The commands in the remainder of this section describe the external database configuration.
 
 ### Application Startup
 
@@ -289,7 +320,7 @@ does not remove data stored in Supabase.
 
 ## 8. Measurements
 
-The containerized environment was verified locally
+The original two-container environment was verified locally
 on December 2, 2026 using Docker Desktop on Windows.
 
 ### Image Size and Build Time
@@ -443,7 +474,7 @@ The backend uses structured ECS logging.
 | Network configuration | `docker-compose.yml` | Application network and port configuration |
 | Service dependencies | depends_on | Backend health-based startup |
 | Persistent application data | External Supabase PostgreSQL | Existing data available after restart |
-| Volume configuration | Read-only TLS bind mount | Certificate availability |
+| Volume configuration | Read-only TLS bind mount; named PostgreSQL volume in local mode | Certificate availability and local database persistence |
 | Health checks | Both Dockerfiles | Healthy container status |
 | Resource limits | `docker-compose.yml` | Docker stats |
 | Restart policies | `docker-compose.yml` | Compose configuration |
@@ -460,7 +491,7 @@ The backend uses structured ECS logging.
   in the application Compose environment.
 - Database access requires valid connection credentials.
 - The local HTTPS certificate is self-signed.
-- Flyway migrations are disabled in this environment.
+- Flyway migrations are disabled in external database mode, but enabled in local PostgreSQL mode.
 - Runtime measurements represent a single observation.
 - Containerized deployment to AWS is not implemented.
 
