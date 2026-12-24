@@ -1,5 +1,6 @@
 package com.warehouse.picker.service;
 
+import com.warehouse.picker.entity.Role;
 import com.warehouse.picker.config.JwtConfig;
 import com.warehouse.picker.dto.LoginRequest;
 import com.warehouse.picker.security.TokenRevocationService;
@@ -68,11 +69,11 @@ public class AuthenticationService {
     }
 
     public static String roleOf(Authentication authentication) {
-        if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_MANAGER".equals(a.getAuthority()))) {
-            return "MANAGER";
+        if (authentication.getAuthorities().stream().anyMatch(a -> Role.MANAGER.authority().equals(a.getAuthority()))) {
+            return Role.MANAGER.name();
         }
-        if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_PICKER".equals(a.getAuthority()))) {
-            return "PICKER";
+        if (authentication.getAuthorities().stream().anyMatch(a -> Role.PICKER.authority().equals(a.getAuthority()))) {
+            return Role.PICKER.name();
         }
         throw new BadCredentialsException("Unsupported user role");
     }

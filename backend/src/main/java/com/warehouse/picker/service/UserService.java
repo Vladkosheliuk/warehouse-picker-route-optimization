@@ -1,5 +1,6 @@
 package com.warehouse.picker.service;
 
+import com.warehouse.picker.mapper.UserMapper;
 import com.warehouse.picker.dto.CreateUserRequest;
 import com.warehouse.picker.dto.UserResponse;
 import com.warehouse.picker.entity.User;
@@ -45,12 +46,12 @@ public class UserService {
                 passwordEncoder.encode(request.password())
         );
 
-        user.setRole(request.role().name());
+        user.setRole(request.role());
         user.setActive(true);
 
         User saved = userRepository.save(user);
 
-        return toResponse(saved);
+        return UserMapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -59,17 +60,7 @@ public class UserService {
                         Sort.by(Sort.Direction.ASC, "id")
                 )
                 .stream()
-                .map(this::toResponse)
+                .map(UserMapper::toResponse)
                 .toList();
-    }
-
-    private UserResponse toResponse(User user) {
-        return new UserResponse(
-                user.getId(),
-                user.getUsername(),
-                user.getFullName(),
-                user.getRole(),
-                user.isActive()
-        );
     }
 }

@@ -1,5 +1,6 @@
 package com.warehouse.picker.dto;
 
+import com.warehouse.picker.entity.Role;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -22,8 +23,4 @@ public record CreateUserRequest(
         @NotNull
         Role role
 ) {
-    public enum Role {
-        MANAGER,
-        PICKER
-    }
 }

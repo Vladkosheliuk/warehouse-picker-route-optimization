@@ -1,16 +1,15 @@
 package com.warehouse.picker.service;
 
+import com.warehouse.picker.dto.WarehouseMapDTO.NodeType;
 import com.warehouse.picker.algorithm.RouteOptimizer;
 import com.warehouse.picker.algorithm.RouteRecommendation;
 import com.warehouse.picker.algorithm.ShortestPathFinder;
 import com.warehouse.picker.dto.PickingTaskDto.TaskResponse;
 import com.warehouse.picker.entity.*;
 import com.warehouse.picker.repository.*;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -200,7 +199,7 @@ public class PickingRouteSessionService {
             boolean exit = i == planned.size() - 1;
             if (exit) {
                 if (stop.getProduct() != null || stop.getQuantity() != null
-                        || !"EXIT".equals(stop.getNode().getNodeType())) {
+                        || !NodeType.EXIT.name().equals(stop.getNode().getNodeType())) {
                     throw conflict("Saved route has an invalid exit");
                 }
             } else {
@@ -221,7 +220,7 @@ public class PickingRouteSessionService {
         int next = nextStop(taskItems, planned);
         Graph graph = graph(task);
         Long previous = graph.nodes().stream()
-                .filter(node -> "ENTRANCE".equals(node.getNodeType()))
+                .filter(node -> NodeType.ENTRANCE.name().equals(node.getNodeType()))
                 .findFirst().orElseThrow(() -> conflict("Warehouse entrance is unavailable")).getId();
         List<Long> fullPath = new ArrayList<>();
         fullPath.add(previous);
@@ -267,8 +266,8 @@ public class PickingRouteSessionService {
                         edge.getToNode().getId(), edge.getDistanceM(), edge.isBidirectional())).toList());
     }
 
-    private static ResponseStatusException conflict(String message) {
-        return new ResponseStatusException(HttpStatus.CONFLICT, message);
+    private static IllegalStateException conflict(String message) {
+        return new IllegalStateException(message);
     }
 
     private record Graph(List<WarehouseNode> nodes, List<WarehouseEdge> edges) {

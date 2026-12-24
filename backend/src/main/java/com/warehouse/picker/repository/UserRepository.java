@@ -1,5 +1,6 @@
 package com.warehouse.picker.repository;
 
+import com.warehouse.picker.entity.Role;
 import com.warehouse.picker.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -13,5 +14,5 @@ public interface UserRepository
 
     boolean existsByUsername(String username);
 
-    List<User> findByRole(String role);
+    List<User> findByRole(Role role);
 }

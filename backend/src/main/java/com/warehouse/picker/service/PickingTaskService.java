@@ -1,14 +1,15 @@
 package com.warehouse.picker.service;
 
+import com.warehouse.picker.exception.ForbiddenOperationException;
+import com.warehouse.picker.exception.UnauthenticatedException;
+import com.warehouse.picker.mapper.PickingTaskMapper;
 import com.warehouse.picker.dto.PickingTaskDto.*;
 import com.warehouse.picker.entity.*;
 import com.warehouse.picker.repository.*;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,58 +47,42 @@ public class PickingTaskService {
 
     User currentUser(Authentication authentication) {
         if (authentication == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED
-            );
+            throw new UnauthenticatedException("Authentication required");
         }
 
         User user = users.findByUsername(authentication.getName())
                 .orElseThrow(() ->
-                        new ResponseStatusException(
-                                HttpStatus.UNAUTHORIZED
-                        )
+                        new UnauthenticatedException("Authentication required")
                 );
 
         if (!user.isActive()) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Account is inactive"
-            );
+            throw new ForbiddenOperationException("Account is inactive");
         }
 
         return user;
     }
 
     private void requireManager(User user) {
-        if (!"MANAGER".equals(user.getRole())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Manager access required"
-            );
+        if (!Role.MANAGER.equals(user.getRole())) {
+            throw new ForbiddenOperationException("Manager access required");
         }
     }
 
     void requirePicker(User user) {
-        if (!"PICKER".equals(user.getRole())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Picker access required"
-            );
+        if (!Role.PICKER.equals(user.getRole())) {
+            throw new ForbiddenOperationException("Picker access required");
         }
     }
 
     void checkOwnership(PickingTask task, User user) {
-        if ("MANAGER".equals(user.getRole())) {
+        if (Role.MANAGER.equals(user.getRole())) {
             return;
         }
 
-        if (!"PICKER".equals(user.getRole())
+        if (!Role.PICKER.equals(user.getRole())
                 || task.getAssignedPicker() == null
                 || !task.getAssignedPicker().getId().equals(user.getId())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Task is not assigned to this account"
-            );
+            throw new ForbiddenOperationException("Task is not assigned to this account");
         }
     }
 
@@ -128,7 +113,7 @@ public class PickingTaskService {
                 );
 
         if (!picker.isActive()
-                || !"PICKER".equals(picker.getRole())) {
+                || !Role.PICKER.equals(picker.getRole())) {
             throw new IllegalArgumentException(
                     "Selected user is not an active PICKER"
             );
@@ -141,38 +126,8 @@ public class PickingTaskService {
         return toResponse(task, taskItems.findByTaskId(task.getId()));
     }
 
-    TaskResponse toResponse(
-            PickingTask task,
-            List<PickingTaskItem> items
-    ) {
-        List<ItemResponse> lines = items.stream()
-                .sorted(Comparator.comparing(
-                        PickingTaskItem::getId
-                ))
-                .map(item -> new ItemResponse(
-                        item.getId(),
-                        item.getProduct().getId(),
-                        item.getProduct().getSku(),
-                        item.getProduct().getName(),
-                        item.getRequiredQuantity(),
-                        item.getCollectedQuantity()
-                ))
-                .toList();
-
-        User picker = task.getAssignedPicker();
-
-        return new TaskResponse(
-                task.getId(),
-                task.getWarehouse().getId(),
-                task.getWarehouse().getName(),
-                picker == null ? null : picker.getId(),
-                picker == null ? null : picker.getUsername(),
-                task.getStatus(),
-                task.getCreatedAt(),
-                task.getStartedAt(),
-                task.getCompletedAt(),
-                lines
-        );
+    TaskResponse toResponse(PickingTask task, List<PickingTaskItem> items) {
+        return PickingTaskMapper.toResponse(task, items);
     }
 
     private List<TaskResponse> toResponses(List<PickingTask> taskList) {
@@ -377,6 +332,11 @@ public class PickingTaskService {
 
         task.setAssignedPicker(findPicker(request.pickerId()));
         task.setStatus("ASSIGNED");
+        log.atInfo()
+                .addKeyValue("event", "picking_task_assigned")
+                .addKeyValue("task_id", task.getId())
+                .addKeyValue("picker_id", request.pickerId())
+                .log("Picking task assigned");
 
         return toResponse(task);
     }
@@ -429,10 +389,7 @@ public class PickingTaskService {
         }
 
         if (tasks.hasSavedPickingRoute(taskId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Use the saved route to confirm picking stops"
-            );
+            throw new IllegalStateException("Use the saved route to confirm picking stops");
         }
 
         PickingTaskItem item = taskItems.findById(itemId)
@@ -548,7 +505,7 @@ public class PickingTaskService {
             );
         }
 
-        if ("PICKER".equals(actor.getRole())
+        if (Role.PICKER.equals(actor.getRole())
                 && !"ASSIGNED".equals(task.getStatus())
                 && !"IN_PROGRESS".equals(task.getStatus())) {
             throw new IllegalStateException(

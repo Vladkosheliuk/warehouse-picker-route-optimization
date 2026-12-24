@@ -1,5 +1,6 @@
 package com.warehouse.picker.service;
 
+import com.warehouse.picker.exception.ForbiddenOperationException;
 import com.warehouse.picker.algorithm.ShortestPathFinder;
 import com.warehouse.picker.entity.*;
 import com.warehouse.picker.repository.*;
@@ -9,11 +10,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -70,9 +69,9 @@ class PickingRouteSessionServiceTest {
         assertEquals(1, service.confirm(11L, 9L, 1, auth).step());
         assertEquals(2, item.getCollectedQuantity());
 
-        var duplicate = assertThrows(ResponseStatusException.class,
+        var duplicate = assertThrows(IllegalStateException.class,
                 () -> service.confirm(11L, 9L, 1, auth));
-        assertEquals(HttpStatus.CONFLICT, duplicate.getStatusCode());
+        assertTrue(duplicate.getMessage().contains("no longer current"));
         assertEquals(2, item.getCollectedQuantity());
         verify(items, times(1)).save(item);
 
@@ -83,8 +82,8 @@ class PickingRouteSessionServiceTest {
     @Test
     void rejectsOutOfOrderAndExitAsCollection() {
         givenRoute();
-        assertThrows(ResponseStatusException.class, () -> service.confirm(11L, 9L, 2, auth));
-        assertThrows(ResponseStatusException.class, () -> service.confirm(11L, 9L, 3, auth));
+        assertThrows(IllegalStateException.class, () -> service.confirm(11L, 9L, 2, auth));
+        assertThrows(IllegalStateException.class, () -> service.confirm(11L, 9L, 3, auth));
         assertEquals(0, item.getCollectedQuantity());
         verify(items, never()).save(any());
     }
@@ -93,18 +92,18 @@ class PickingRouteSessionServiceTest {
     void rejectsDifferentRouteId() {
         givenActor();
         when(routes.findByTaskId(11L)).thenReturn(List.of(route));
-        assertThrows(ResponseStatusException.class, () -> service.confirm(11L, 99L, 1, auth));
+        assertThrows(IllegalStateException.class, () -> service.confirm(11L, 99L, 1, auth));
         verifyNoInteractions(items, stops);
     }
 
     @Test
     void checksOwnershipBeforeReadingOrChangingRoute() {
         givenActor();
-        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN))
+        doThrow(new ForbiddenOperationException("Task is not assigned to this account"))
                 .when(taskService).checkOwnership(task, picker);
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ForbiddenOperationException.class,
                 () -> service.confirm(11L, 9L, 1, auth));
-        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        assertEquals("Task is not assigned to this account", error.getMessage());
         verifyNoInteractions(items, routes, stops);
     }
 
@@ -114,7 +113,7 @@ class PickingRouteSessionServiceTest {
         item.setCollectedQuantity(2);
         when(items.findByTaskId(11L)).thenReturn(List.of(item));
         when(routes.findByTaskId(11L)).thenReturn(List.of());
-        assertThrows(ResponseStatusException.class, () -> service.build(11L, false, auth));
+        assertThrows(IllegalStateException.class, () -> service.build(11L, false, auth));
         verifyNoInteractions(calculator, stops, nodes, edges);
     }
 

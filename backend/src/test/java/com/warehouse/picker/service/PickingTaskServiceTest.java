@@ -1,5 +1,7 @@
 package com.warehouse.picker.service;
 
+import com.warehouse.picker.exception.ForbiddenOperationException;
+import com.warehouse.picker.exception.UnauthenticatedException;
 import com.warehouse.picker.dto.PickingTaskDto.*;
 import com.warehouse.picker.entity.*;
 import com.warehouse.picker.repository.*;
@@ -9,10 +11,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
@@ -69,14 +69,9 @@ class PickingTaskServiceTest {
 
     @Test
     void shouldRejectUnauthenticatedRequest() {
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                UnauthenticatedException.class,
                 () -> service.listAll(null)
-        );
-
-        assertEquals(
-                HttpStatus.UNAUTHORIZED,
-                exception.getStatusCode()
         );
     }
 
@@ -85,14 +80,9 @@ class PickingTaskServiceTest {
         when(users.findByUsername("unknown"))
                 .thenReturn(Optional.empty());
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                UnauthenticatedException.class,
                 () -> service.listAll(auth("unknown"))
-        );
-
-        assertEquals(
-                HttpStatus.UNAUTHORIZED,
-                exception.getStatusCode()
         );
     }
 
@@ -119,14 +109,9 @@ class PickingTaskServiceTest {
     void pickerShouldNotListAllTasks() {
         givenPicker();
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ForbiddenOperationException.class,
                 () -> service.listAll(auth("picker"))
-        );
-
-        assertEquals(
-                HttpStatus.FORBIDDEN,
-                exception.getStatusCode()
         );
 
         verifyNoInteractions(tasks);
@@ -151,14 +136,9 @@ class PickingTaskServiceTest {
     void managerShouldNotUsePickerTaskList() {
         givenManager();
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ForbiddenOperationException.class,
                 () -> service.listMine(auth("manager"))
-        );
-
-        assertEquals(
-                HttpStatus.FORBIDDEN,
-                exception.getStatusCode()
         );
     }
 
@@ -186,14 +166,9 @@ class PickingTaskServiceTest {
         when(tasks.findById(5L))
                 .thenReturn(Optional.of(task));
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ForbiddenOperationException.class,
                 () -> service.findOne(5L, auth("other"))
-        );
-
-        assertEquals(
-                HttpStatus.FORBIDDEN,
-                exception.getStatusCode()
         );
     }
 
@@ -226,14 +201,9 @@ class PickingTaskServiceTest {
     void managerShouldNotStartTask() {
         givenManager();
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ForbiddenOperationException.class,
                 () -> service.start(5L, auth("manager"))
-        );
-
-        assertEquals(
-                HttpStatus.FORBIDDEN,
-                exception.getStatusCode()
         );
 
         verify(tasks, never()).findByIdForUpdate(anyLong());
@@ -602,7 +572,7 @@ class PickingTaskServiceTest {
     ) {
         User result = withId(new User(), id);
         result.setUsername(username);
-        result.setRole(role);
+        result.setRole(Role.valueOf(role));
         return result;
     }
 

@@ -1,5 +1,6 @@
 package com.warehouse.picker.config;
 
+import com.warehouse.picker.entity.Role;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
@@ -28,7 +29,7 @@ public class JwtConfig {
     public static final String ISSUER = "https://pickerroute.example";
     public static final String AUDIENCE = "pickerroute-api";
     public static final Duration TOKEN_LIFETIME = Duration.ofHours(1);
-    private static final Set<String> ROLES = Set.of("MANAGER", "PICKER");
+    private static final Set<String> ROLES = Set.of(Role.MANAGER.name(), Role.PICKER.name());
 
     @Bean
     KeyPair jwtKeyPair() throws NoSuchAlgorithmException {

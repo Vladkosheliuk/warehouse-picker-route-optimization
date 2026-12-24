@@ -115,12 +115,12 @@ prevent test data from affecting subsequent scenarios.
 
 ## 6. Verified Backend Test Results
 
-Verification date: December 3, 2026.
+Verification date: December 24, 2026.
 
 | Metric | Result |
 |---|---:|
-| Total tests | 199 |
-| Passed | 199 |
+| Total tests | 204 |
+| Passed | 204 |
 | Failures | 0 |
 | Errors | 0 |
 | Skipped | 0 |
@@ -138,14 +138,14 @@ All configured coverage thresholds were satisfied.
 JaCoCo measures backend instruction and branch coverage.
 
 The Maven configuration defines minimum coverage
-thresholds of 70% for instructions and branches.
+thresholds of 80% for instructions and branches.
 
 ### Overall Coverage
 
 | Metric | Required | Measured |
 |---|---:|---:|
-| Instruction coverage | 70% | 90% |
-| Branch coverage | 70% | 80% |
+| Instruction coverage | 80% | 91.03% |
+| Branch coverage | 80% | 80.12% |
 
 Both measured values exceed the configured thresholds.
 
@@ -153,23 +153,31 @@ Both measured values exceed the configured thresholds.
 
 | Package | Instructions | Branches |
 |---|---:|---:|
-| service | 93% | 82% |
-| controller | 53% | 50% |
-| algorithm | 94% | 81% |
-| dto | 73% | N/A |
-| config | 93% | 70% |
-| entity | 89% | N/A |
-| mapper | 8% | 0% |
-| security | 98% | 82% |
-| exception | 100% | 100% |
-| application root package | 37% | N/A |
-| **Overall** | **90%** | **80%** |
+| service | 93.78% | 82.93% |
+| controller | 53.42% | 50% |
+| algorithm | 94.38% | 81.21% |
+| dto | 72.19% | N/A |
+| config | 93.87% | 70% |
+| entity | 90.07% | N/A |
+| mapper | 56.03% | 25% |
+| security | 98.07% | 82% |
+| exception | 100% | 90% |
+| repository | N/A | N/A |
+| application root package | 37.50% | N/A |
+| **Overall** | **91.03%** | **80.12%** |
 
 The highest coverage is concentrated in the routing
-algorithms, business services and security components.
+algorithms, business services, exception handling
+and security components.
 
 Controller and mapper coverage is lower and represents
 an area for further improvement.
+
+The repository package has no measurable executable
+instructions because it contains repository interfaces.
+
+The configured coverage thresholds apply to
+the backend as a whole, not to individual packages.
 
 Coverage indicates which instructions and branches were
 executed during testing. It does not independently prove

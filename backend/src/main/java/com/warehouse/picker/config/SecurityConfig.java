@@ -1,5 +1,6 @@
 package com.warehouse.picker.config;
 
+import com.warehouse.picker.entity.Role;
 import com.warehouse.picker.security.BrowserTransportFilter;
 import com.warehouse.picker.security.JwtAccountFilter;
 import com.warehouse.picker.security.JwtCookieResolver;
@@ -79,7 +80,7 @@ public class SecurityConfig {
             throws Exception {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(token -> List.of(
-                new SimpleGrantedAuthority("ROLE_" + token.getClaimAsString("role"))));
+                new SimpleGrantedAuthority(Role.valueOf(token.getClaimAsString("role")).authority())));
         JwtAuthenticationProvider provider = new JwtAuthenticationProvider(decoder);
         provider.setJwtAuthenticationConverter(converter);
         BearerTokenAuthenticationConverter requestConverter = new BearerTokenAuthenticationConverter();
@@ -119,11 +120,11 @@ public class SecurityConfig {
                         "/actuator/health", "/swagger-ui.html", "/swagger-ui/**",
                         "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
                         JwtCookieResolver.LOGIN, JwtCookieResolver.CSRF).permitAll()
-                .requestMatchers("/api/warehouses/**").hasRole("MANAGER")
-                .requestMatchers("/api/routes/**").hasAnyRole("MANAGER", "PICKER")
-                .requestMatchers("/api/users", "/api/users/**").hasRole("MANAGER")
-                .requestMatchers("/api/tasks", "/api/tasks/**").hasAnyRole("MANAGER", "PICKER")
-                .requestMatchers("/api/catalog/**").hasRole("MANAGER")
+                .requestMatchers("/api/warehouses/**").hasAuthority(Role.MANAGER.authority())
+                .requestMatchers("/api/routes/**").hasAnyAuthority(Role.MANAGER.authority(), Role.PICKER.authority())
+                .requestMatchers("/api/users", "/api/users/**").hasAuthority(Role.MANAGER.authority())
+                .requestMatchers("/api/tasks", "/api/tasks/**").hasAnyAuthority(Role.MANAGER.authority(), Role.PICKER.authority())
+                .requestMatchers("/api/catalog/**").hasAuthority(Role.MANAGER.authority())
                 .anyRequest().authenticated());
     }
 

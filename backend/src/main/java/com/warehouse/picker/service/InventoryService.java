@@ -1,5 +1,6 @@
 package com.warehouse.picker.service;
 
+import com.warehouse.picker.dto.WarehouseMapDTO.NodeType;
 import com.warehouse.picker.dto.InventoryDto.AddInventoryRequest;
 import com.warehouse.picker.dto.InventoryDto.InventoryItem;
 import com.warehouse.picker.entity.Product;
@@ -116,7 +117,7 @@ public class InventoryService {
                         "Storage location not found: " + code
                 ));
 
-        if (!"STORAGE".equals(node.getNodeType())) {
+        if (!NodeType.STORAGE.name().equals(node.getNodeType())) {
             throw new IllegalArgumentException(
                     "Products can only be placed at STORAGE nodes."
             );
@@ -206,7 +207,7 @@ public class InventoryService {
                 .orElseThrow(() -> new NoSuchElementException(
                         "Storage location not found in selected warehouse: " + code));
 
-        if (!"STORAGE".equals(node.getNodeType())) {
+        if (!NodeType.STORAGE.name().equals(node.getNodeType())) {
             throw new IllegalArgumentException("Products can only be placed at STORAGE nodes.");
         }
 

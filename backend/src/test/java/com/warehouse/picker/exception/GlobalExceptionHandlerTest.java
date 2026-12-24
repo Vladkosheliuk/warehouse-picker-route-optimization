@@ -133,4 +133,49 @@ class GlobalExceptionHandlerTest {
         );
         assertEquals(2, fieldErrors.size());
     }
+
+    @Test
+    void shouldMapDomainAccessFailuresToHttpStatuses() {
+        when(request.getRequestURI()).thenReturn("/api/tasks");
+        assertEquals(HttpStatus.UNAUTHORIZED,
+                handler.handleUnauthenticated(new UnauthenticatedException("Authentication required"), request).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN,
+                handler.handleForbidden(new ForbiddenOperationException("Manager access required"), request).getStatusCode());
+    }
+
+    @Test
+    void shouldHideUnexpectedExceptionDetails() {
+        when(request.getRequestURI()).thenReturn("/api/tasks");
+        var response = handler.handleUnexpected(new RuntimeException("internal diagnostic"), request);
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("An unexpected error occurred.", response.getBody().getDetail());
+        assertEquals("/api/tasks", response.getBody().getInstance().toString());
+    }
+
+    @Test
+    void shouldReturn400ForMalformedInput() {
+        when(request.getRequestURI()).thenReturn("/api/tasks");
+        var response = handler.handleInvalidInput(
+                new org.springframework.beans.TypeMismatchException("invalid", Long.class), request);
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    }
+
+    @Test
+    void shouldNotOverrideSecurityFilterHandling() {
+        var accessDenied = new org.springframework.security.access.AccessDeniedException("Denied");
+        var unauthenticated = new org.springframework.security.authentication.BadCredentialsException("Denied");
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> handler.handleUnexpected(accessDenied, request));
+        assertThrows(org.springframework.security.core.AuthenticationException.class,
+                () -> handler.handleUnexpected(unauthenticated, request));
+    }
+
+    @Test
+    void shouldPreserveFrameworkErrorStatus() {
+        var response = handler.handleUnexpected(
+                new org.springframework.web.server.ResponseStatusException(HttpStatus.METHOD_NOT_ALLOWED),
+                request);
+        assertEquals(HttpStatus.METHOD_NOT_ALLOWED, response.getStatusCode());
+    }
 }
