@@ -328,16 +328,13 @@ function WarehouseInventory({
             locationCode: form.locationCode,
         };
 
-        if (
-            !data.sku ||
-            data.sku.length > 50 ||
-            !data.name ||
-            data.name.length > 200
-        ) {
-            setSaveError(
-                "Enter a SKU and product name within the required length."
-            );
+        if (!data.sku || data.sku.length > 50) {
+            setSaveError("SKU must contain 1–50 characters.");
+            return;
+        }
 
+        if (!data.name || data.name.length > 200) {
+            setSaveError("Product name must contain 1–200 characters.");
             return;
         }
 
@@ -646,6 +643,7 @@ function WarehouseInventory({
                     <form
                         className="inventory-form"
                         onSubmit={submit}
+                        noValidate
                     >
                         <h3>
                             {editing ? "Edit product" : "Add product"}

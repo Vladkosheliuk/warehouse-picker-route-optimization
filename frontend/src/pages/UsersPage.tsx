@@ -11,6 +11,8 @@ import type {
 } from "../api/users";
 import "./UsersPage.css";
 
+type FieldErrors = Partial<Record<"fullName" | "username" | "password", string>>;
+
 interface Props {
     credentials: Credentials;
 }
@@ -26,6 +28,7 @@ export default function UsersPage({credentials}: Props) {
     const [password, setPassword] = useState("");
     const [role, setRole] = useState<UserRole>("PICKER");
 
+    const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
@@ -82,30 +85,35 @@ export default function UsersPage({credentials}: Props) {
         const normalizedUsername = username.trim();
         const normalizedFullName = fullName.trim();
 
-        if (!/^[A-Za-z0-9._-]{3,100}$/.test(normalizedUsername)) {
-            setError(
-                "Username must be 3–100 characters and contain only " +
-                "letters, numbers, dots, underscores or hyphens."
-            );
-            return;
-        }
-
-        if (
-            normalizedFullName.length === 0 ||
-            normalizedFullName.length > 150
-        ) {
-            setError("Full name must contain 1–150 characters.");
-            return;
-        }
-
-        if (password.length < 12 || password.length > 72) {
-            setError("Password must contain 12–72 characters.");
-            return;
-        }
-
-        setSaving(true);
         setError("");
         setSuccess("");
+
+        const errors: FieldErrors = {};
+
+        if (!normalizedFullName) {
+            errors.fullName = "Full name is required.";
+        } else if (normalizedFullName.length > 150) {
+            errors.fullName = "Full name must contain 1–150 characters.";
+        }
+
+        if (!normalizedUsername) {
+            errors.username = "Username is required.";
+        } else if (!/^[A-Za-z0-9._-]{3,100}$/.test(normalizedUsername)) {
+            errors.username =
+                "Username must be 3–100 characters and contain only " +
+                "letters, numbers, dots, underscores or hyphens.";
+        }
+
+        if (!password.trim()) {
+            errors.password = "Password is required.";
+        } else if (password.length < 12 || password.length > 72) {
+            errors.password = "Password must contain 12–72 characters.";
+        }
+
+        setFieldErrors(errors);
+        if (Object.keys(errors).length > 0) return;
+
+        setSaving(true);
 
         try {
             const created = await createUser(
@@ -280,7 +288,7 @@ export default function UsersPage({credentials}: Props) {
                         </div>
                     </div>
 
-                    <form className="warehouse-form" onSubmit={handleSubmit}>
+                    <form className="warehouse-form" onSubmit={handleSubmit} noValidate aria-busy={saving}>
                         <label htmlFor="employee-full-name">
                             Full name
                         </label>
@@ -288,13 +296,22 @@ export default function UsersPage({credentials}: Props) {
                         <input
                             id="employee-full-name"
                             value={fullName}
-                            onChange={(event) =>
-                                setFullName(event.target.value)
-                            }
+                            onChange={(event) => {
+                                setFullName(event.target.value);
+                                setFieldErrors((previous) => ({...previous, fullName: undefined}));
+                            }}
+                            aria-invalid={Boolean(fieldErrors.fullName)}
+                            aria-describedby={fieldErrors.fullName ? "employee-full-name-error" : undefined}
                             placeholder="e.g. John Smith"
                             maxLength={150}
                             required
                         />
+
+                        {fieldErrors.fullName && (
+                            <span id="employee-full-name-error" className="warehouse-field-error" role="alert">
+                                {fieldErrors.fullName}
+                            </span>
+                        )}
 
                         <label htmlFor="employee-username">
                             Username
@@ -303,15 +320,24 @@ export default function UsersPage({credentials}: Props) {
                         <input
                             id="employee-username"
                             value={username}
-                            onChange={(event) =>
-                                setUsername(event.target.value)
-                            }
+                            onChange={(event) => {
+                                setUsername(event.target.value);
+                                setFieldErrors((previous) => ({...previous, username: undefined}));
+                            }}
+                            aria-invalid={Boolean(fieldErrors.username)}
+                            aria-describedby={fieldErrors.username ? "employee-username-error" : undefined}
                             placeholder="e.g. john.smith"
                             minLength={3}
                             maxLength={100}
                             autoComplete="off"
                             required
                         />
+
+                        {fieldErrors.username && (
+                            <span id="employee-username-error" className="warehouse-field-error" role="alert">
+                                {fieldErrors.username}
+                            </span>
+                        )}
 
                         <label htmlFor="employee-password">
                             Temporary password
@@ -321,15 +347,24 @@ export default function UsersPage({credentials}: Props) {
                             id="employee-password"
                             type="password"
                             value={password}
-                            onChange={(event) =>
-                                setPassword(event.target.value)
-                            }
+                            onChange={(event) => {
+                                setPassword(event.target.value);
+                                setFieldErrors((previous) => ({...previous, password: undefined}));
+                            }}
+                            aria-invalid={Boolean(fieldErrors.password)}
+                            aria-describedby={fieldErrors.password ? "employee-password-error" : undefined}
                             placeholder="At least 12 characters"
                             minLength={12}
                             maxLength={72}
                             autoComplete="new-password"
                             required
                         />
+
+                        {fieldErrors.password && (
+                            <span id="employee-password-error" className="warehouse-field-error" role="alert">
+                                {fieldErrors.password}
+                            </span>
+                        )}
 
                         <label htmlFor="employee-role">
                             Account role

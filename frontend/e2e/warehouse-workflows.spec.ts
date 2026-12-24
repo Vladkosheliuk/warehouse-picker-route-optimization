@@ -97,6 +97,42 @@ test("manager can access tasks and calculate a route", async ({
     ).toBeVisible();
 });
 
+test("employee form displays English validation without sending invalid requests", async ({ page }) => {
+    const navigation = await login(page, "MANAGER");
+    let requests = 0;
+
+    await page.route(
+        (url) => url.pathname === "/api/users",
+        async (route) => {
+            if (route.request().method() === "POST") {
+                requests++;
+                await route.fulfill({ status: 400, json: { detail: "Unexpected request" } });
+            } else {
+                await route.continue();
+            }
+        }
+    );
+
+    await navigation.getByRole("button", { name: /User Management/i }).click();
+    const submit = page.getByRole("button", { name: "Create employee account" });
+    await expect(submit).toBeEnabled();
+
+    await submit.click();
+    await expect(page.getByText("Full name is required.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Username is required.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Password is required.", { exact: true })).toBeVisible();
+
+    await page.getByLabel("Full name", { exact: true }).fill("Test Employee");
+    await page.getByLabel("Username", { exact: true }).fill("test@user");
+    await page.getByLabel("Temporary password", { exact: true }).fill("short");
+    await submit.click();
+
+    await expect(page.getByText("Full name is required.", { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/Username must be 3–100 characters/)).toBeVisible();
+    await expect(page.getByText("Password must contain 12–72 characters.", { exact: true })).toBeVisible();
+    expect(requests).toBe(0);
+});
+
 test("picker can access assigned tasks without manager controls", async ({
                                                                              page,
                                                                          }) => {
@@ -142,6 +178,19 @@ test("warehouse change clears previous products and prevents premature submissio
                     { id: 102, name: "Warehouse B", description: "" },
                 ],
             });
+        }
+    );
+
+    let taskRequests = 0;
+    await page.route(
+        (url) => url.pathname === "/api/tasks",
+        async (route) => {
+            if (route.request().method() === "POST") {
+                taskRequests++;
+                await route.fulfill({ status: 400, json: { detail: "Unexpected request" } });
+            } else {
+                await route.continue();
+            }
         }
     );
 
@@ -223,8 +272,16 @@ test("warehouse change clears previous products and prevents premature submissio
         await expect(product.locator('option[value="202"]')).toHaveCount(1);
         await expect(product.locator('option[value="201"]')).toHaveCount(0);
 
-        await product.selectOption("202");
         await expect(submit).toBeEnabled();
+        await submit.click();
+        await expect(page.getByText("Select a product for line 1.", { exact: true })).toBeVisible();
+
+        await product.selectOption("202");
+        await page.getByLabel("Quantity 1", { exact: true }).fill("0");
+        await submit.click();
+        await expect(page.getByText("Enter a whole quantity between 1 and 2147483647 for line 1.", { exact: true })).toBeVisible();
+        await expect(submit).toBeEnabled();
+        expect(taskRequests).toBe(0);
     } finally {
         releaseProducts();
     }

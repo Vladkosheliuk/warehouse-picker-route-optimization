@@ -228,6 +228,9 @@ function ManagerPickingTasksPage({credentials, role}: Props) {
 
         if (busy || loading) return;
 
+        setError("");
+        setSuccess("");
+
         if (!productsReady) {
             setError("Wait until warehouse products are loaded.");
             return;
@@ -241,21 +244,31 @@ function ManagerPickingTasksPage({credentials, role}: Props) {
             quantity: Number(item.quantity),
         }));
 
-        if (
-            !Number.isSafeInteger(selectedWarehouseId) ||
-            selectedWarehouseId <= 0 ||
-            !Number.isSafeInteger(selectedPickerId) ||
-            selectedPickerId <= 0 ||
-            lines.some(
-                (line) =>
-                    !Number.isSafeInteger(line.productId) ||
-                    line.productId <= 0 ||
-                    !Number.isSafeInteger(line.quantity) ||
-                    line.quantity <= 0
-            )
-        ) {
-            setError("Select a warehouse, picker and valid products.");
+        if (!Number.isSafeInteger(selectedWarehouseId) || selectedWarehouseId <= 0) {
+            setError("Select a warehouse.");
             return;
+        }
+
+        if (!Number.isSafeInteger(selectedPickerId) || selectedPickerId <= 0) {
+            setError("Select a picker.");
+            return;
+        }
+
+        if (lines.length === 0) {
+            setError("Add at least one product.");
+            return;
+        }
+
+        for (const [index, line] of lines.entries()) {
+            if (!Number.isSafeInteger(line.productId) || line.productId <= 0) {
+                setError(`Select a product for line ${index + 1}.`);
+                return;
+            }
+
+            if (!Number.isSafeInteger(line.quantity) || line.quantity < 1 || line.quantity > 2147483647) {
+                setError(`Enter a whole quantity between 1 and 2147483647 for line ${index + 1}.`);
+                return;
+            }
         }
 
         if (lines.some((line) => !products.some((product) => product.id === line.productId))) {
@@ -272,8 +285,6 @@ function ManagerPickingTasksPage({credentials, role}: Props) {
         }
 
         setBusy(true);
-        setError("");
-        setSuccess("");
 
         try {
             const created = await createPickingTask(
@@ -403,7 +414,7 @@ function ManagerPickingTasksPage({credentials, role}: Props) {
                     <span className="eyebrow">CREATE NEW TASK</span>
                     <h2>Assign a picking order</h2>
 
-                    <form className="tasks-form" onSubmit={handleCreate}>
+                    <form className="tasks-form" onSubmit={handleCreate} noValidate>
                         <label htmlFor="task-warehouse">
                             Warehouse
                         </label>
