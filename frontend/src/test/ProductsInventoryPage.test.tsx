@@ -259,6 +259,31 @@ describe("ProductsInventoryPage", () => {
         ).toBeInTheDocument();
     });
 
+    it("shows custom validation for empty and invalid product inputs", async () => {
+        await openPage();
+        fireEvent.click(screen.getByRole("button", { name: /add product/i }));
+        const save = screen.getByRole("button", { name: "Save product" });
+        await waitFor(() => expect(save).toBeEnabled());
+
+        fireEvent.click(save);
+        expect(screen.getByText("SKU must contain 1–50 characters.")).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText("SKU"), { target: { value: "TEST-SKU" } });
+        fireEvent.click(save);
+        expect(screen.getByText("Product name must contain 1–200 characters.")).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText("Product name"), { target: { value: "Test product" } });
+        fireEvent.change(screen.getByLabelText("Weight per unit (kg)"), { target: { value: "0" } });
+        fireEvent.click(save);
+        expect(screen.getByText("Enter a positive weight with up to 7 integer and 3 decimal digits.")).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText("Weight per unit (kg)"), { target: { value: "1.5" } });
+        fireEvent.click(save);
+        expect(screen.getByText("Quantity must be a whole number between 0 and 2147483647.")).toBeInTheDocument();
+
+        expect(addInventory).not.toHaveBeenCalled();
+    });
+
     it("blocks adding products without storage locations", async () => {
         vi.mocked(getWarehouseMap).mockResolvedValue({
             nodes: [],
